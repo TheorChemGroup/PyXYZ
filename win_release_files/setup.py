@@ -2,7 +2,7 @@ from setuptools import setup
 
 setup(
     name='pyxyz',
-    version='1.3{ver}.1',
+    version='1.3{ver}.6',
     author='Nikolai Krivoshchapov',
     python_requires='==3.{ver}.*',
     packages=['pyxyz'],
