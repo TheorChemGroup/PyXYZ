@@ -29,7 +29,7 @@ def run_tests():
     assert len(repr(p[0].xyz)) > 0
     assert len(repr(p[1].xyz)) > 0
     ref_data = open(os.path.join(curdir, "aminoacid_ensemble_ref.xyz"), 'r').read()
-    current_data = open(os.path.join(curdir, "aminoacid_ensemble_ref.xyz"), 'r').read()
+    current_data = open(os.path.join(curdir, "aminoacid_ensemble_current.xyz"), 'r').read()
     assert ref_data == current_data
 
     p = Confpool()
@@ -41,7 +41,7 @@ def run_tests():
     n_del += p.upper_cutoff("Energy", 5.0 * KC2H)
     assert n_del == 62
     p.sort("Energy")
-    n_del += p.rmsd_filter(0.3)
+    n_del += p.rmsd_filter(0.3)['DelCount']
     p.descr = lambda m: "Conf #{}; Energy = {:6f} a.u.".format(m.idx + 1, m["Energy"])
     assert n_del == 333
 
@@ -74,7 +74,13 @@ def run_tests():
     p.include_from_file(os.path.join(curdir, "crest_conformersB.xyz"))
     p["Energy"] = lambda m: float(m.descr.strip())
     p.sort("Energy")
-    p.rmsd_filter(0.3)
+    rmsd_res = p.rmsd_filter(0.3)
+    newp = Confpool()
+    newp.include_subset(p, [rmsd_res["MinRMSD_pairA"], rmsd_res["MinRMSD_pairB"]])
+    assert newp.size == 2
+    assert rmsd_res["MinRMSD_pairA"] == 14
+    assert rmsd_res["MinRMSD_pairB"] == 12
+    
     for i in range(p.size):
         if hbond_condition(p[i]) and p[i].l(26, 27) < 1.8:
             p[i]["MyCondition"] = 1.0
