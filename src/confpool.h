@@ -43,10 +43,12 @@ class Confpool {
         py::object __getattr__(const py::str& py_attr);
         void __setattr__(const py::str& py_attr, const py::object& func);
         void __delitem__(const py::object& py_key);
+        py::int_ __len__() { return py::cast(coord_.size()); }
 
         py::int_ include_from_file(const py::str& py_filename);
         void include_from_xyz(const py::array_t<double>& xyz, const py::str& descr);
         void include_subset(Confpool& other, const py::list& py_idxs);
+        void float_from_descr(const py::str& keyname, const py::int_& idx);
         py::int_ filter(const py::function& py_parser);
         py::int_ upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff);
         py::int_ lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff);

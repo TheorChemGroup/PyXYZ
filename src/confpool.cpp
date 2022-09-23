@@ -12,6 +12,7 @@
 #include <boost/lexical_cast.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
+#include <boost/regex.hpp>
 
 #include "fmt/core.h"
 #include "fmt/args.h"
@@ -341,9 +342,11 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff) {
 }
 
 py::object Confpool::__getitem__(const py::object& key) {
-    if (py::isinstance<py::int_>(key))
+    if (py::isinstance<py::int_>(key)) {
+        if (key.cast<int>() >= coord_.size())
+            throw py::index_error(fmt::format("Index {} is invalid. Size of the pool is {}", key.cast<int>(), coord_.size()));
         return py::cast(proxies_[key.cast<int>()]);
-    else if (py::isinstance<py::str>(key))
+    } else if (py::isinstance<py::str>(key))
         return key_to_list(key.cast<std::string>());
     else
         throw std::runtime_error(fmt::format("Expected either an integer (conformer index) or a string (a key). Got a {}", py::repr(key).cast<std::string>()));
@@ -492,4 +495,22 @@ void Confpool::include_subset(Confpool& other, const py::list& py_idxs) {
         for(const auto& pair : other.key_full_access())
             keys_[pair.first].push_back(pair.second[idx]);
     resize();
+}
+
+void Confpool::float_from_descr(const py::str& keyname, const py::int_& idx) {
+    full_check();
+    prepare_key(keyname);
+    boost::regex regex("[-+]?(?:\d*\.\d+|\d+)");
+    for(int i = 0; i < coord_.size(); ++i) {
+
+        boost::sregex_token_iterator iter(descr_[i].begin(), descr_[i].end(), regex, 0);
+        boost::sregex_token_iterator end;
+
+
+        auto value_str = boost::lexical_cast<std::string>(cur_value);
+        keys_[keyname][i] = py::cast(value_str);
+    }
+
+    for(int i = 0; i < coord_.size(); ++i)
+        keys_[keyname][i] = func(proxies_[i]).cast<double>();
 }
