@@ -10,6 +10,15 @@ if __name__ == "__main__":
     p = cp.Confpool()
     # p.include_from_file("1a_cis_crefinal2.xyz")
     p.include_from_file("1a_trans_crefinal2.xyz")
+    # p.descr = lambda m: "idx={}; E={}".format(m.idx, float(m.descr.strip()))
+    p.float_from_descr("XY", 0)
+    p.descr = lambda m: "idx={}; E={}".format(m.idx, m['XY'])
+    for m in p:
+        m.descr = "Sosi baka"
+    for m in p:
+        print(m.descr)
+    
+    p.float_from_descr("XX", 0)
     p["E"] = lambda m: 0.0
     rmsd_res = p.rmsd_filter(0.3)
     print("Res = {}".format(repr(rmsd_res)))

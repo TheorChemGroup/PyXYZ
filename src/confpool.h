@@ -26,6 +26,7 @@ class Confpool {
         std::unordered_map<std::string, std::vector<double>> keys_;
         std::vector<MolProxy> proxies_;
         unsigned int natoms;
+        unsigned int iteration_idx;
         int include(const std::string& filename);
         void resize();
         void remove_structure(const int& idx);
@@ -38,6 +39,8 @@ class Confpool {
 
     public:
         Confpool() : natoms(0) {}
+        Confpool& __iter__();
+        MolProxy __next__();
         py::object __getitem__(const py::object& key);
         void __setitem__(const py::object& key, const py::object& func);
         py::object __getattr__(const py::str& py_attr);

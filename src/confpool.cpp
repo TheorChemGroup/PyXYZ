@@ -13,6 +13,7 @@
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
 #include <boost/regex.hpp>
+// #include <boost/regex_traits.hpp>
 
 #include "fmt/core.h"
 #include "fmt/args.h"
@@ -497,20 +498,42 @@ void Confpool::include_subset(Confpool& other, const py::list& py_idxs) {
     resize();
 }
 
-void Confpool::float_from_descr(const py::str& keyname, const py::int_& idx) {
+void Confpool::float_from_descr(const py::str& keyname, const py::int_& py_idx) {
     full_check();
     prepare_key(keyname);
-    boost::regex regex("[-+]?(?:\d*\.\d+|\d+)");
+
+    auto idx = py_idx.cast<int>();
+    boost::regex float_regex(R"###([-+]?(?:\d*\.\d+|\d+))###");
+    boost::regex int_regex(R"(^\d+$)");
     for(int i = 0; i < coord_.size(); ++i) {
-
-        boost::sregex_token_iterator iter(descr_[i].begin(), descr_[i].end(), regex, 0);
         boost::sregex_token_iterator end;
-
-
-        auto value_str = boost::lexical_cast<std::string>(cur_value);
-        keys_[keyname][i] = py::cast(value_str);
+        int count = 0;
+        double myvalue;
+        for (boost::sregex_token_iterator it(descr_[i].begin(), descr_[i].end(), float_regex, 0); it != end; it++) {
+            boost::smatch int_match;
+            if (!boost::regex_search(static_cast<std::string>(*it), int_match, int_regex)) {
+                if (count == idx) {
+                    myvalue = boost::lexical_cast<double>(*it);
+                    break;
+                }
+                count += 1;
+            }
+        }
+        keys_[keyname][i] = myvalue;
     }
+}
 
-    for(int i = 0; i < coord_.size(); ++i)
-        keys_[keyname][i] = func(proxies_[i]).cast<double>();
+Confpool& Confpool::__iter__() {
+    iteration_idx = 0;
+    return *this;
+}
+
+MolProxy Confpool::__next__() {
+    if (iteration_idx < coord_.size()) {
+        auto& res = proxies_[iteration_idx];
+        iteration_idx++;
+        return res;
+    } else {
+        throw py::stop_iteration();
+    }
 }

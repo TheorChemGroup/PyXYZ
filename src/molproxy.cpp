@@ -77,7 +77,7 @@ py::object MolProxy::__getattr__(const py::str& py_attr) {
 void MolProxy::__setattr__(const py::str& py_attr, const py::object& value) {
     const auto attr = py_attr.cast<std::string>();
     if (attr == "descr") {
-        if (!py::isinstance<py::float_>(value))
+        if (!py::isinstance<py::str>(value))
             throw std::runtime_error(fmt::format("Description is expected to be a string. Got {}", py::repr(value).cast<std::string>()));
         set_descr(value.cast<std::string>());
     } else {
