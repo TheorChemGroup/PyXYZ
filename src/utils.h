@@ -244,19 +244,17 @@ namespace Utils {
     };
     
     class BoostXyzContainer {
-        private:
-            using CoordMatrix = boost::numeric::ublas::matrix<double>;
-            using MatrixRow = boost::numeric::ublas::matrix_row<CoordMatrix>;
-            CoordMatrix xyz_;
-        
         public:
+            using coord_matrix_t = boost::numeric::ublas::matrix<double>;
+            using matrix_row_t = boost::numeric::ublas::matrix_row<coord_matrix_t>;
+        
             static constexpr int DIM = 3;
 
             BoostXyzContainer() {}
-            BoostXyzContainer(unsigned int natoms) : xyz_(CoordMatrix(natoms, DIM)) { }
+            BoostXyzContainer(unsigned int natoms) : xyz_(coord_matrix_t(natoms, DIM)) { }
 
-            inline const MatrixRow get_atom(const int& index) noexcept
-            { return MatrixRow(xyz_, index); }
+            inline const matrix_row_t get_atom(const int& index) noexcept
+            { return matrix_row_t(xyz_, index); }
 
             inline const double* get_atom_raw(const int& index) const noexcept
             { return &xyz_(index, 0); }
@@ -273,25 +271,28 @@ namespace Utils {
             inline double get_dihedral(const int& a_idx, const int& b_idx, const int& c_idx, const int& d_idx) const noexcept
             { return Utils::get_dihedral_raw(get_atom_raw(a_idx), get_atom_raw(b_idx), get_atom_raw(c_idx), get_atom_raw(d_idx)); }
             
-            inline CoordMatrix& to_boost_format() noexcept 
+            inline coord_matrix_t& to_boost_format() noexcept 
             { return xyz_; }
 
             // inline std::vector<std::vector<double>>::iterator begin() noexcept { return xyz_.begin(); }
             // inline std::vector<std::vector<double>>::iterator end() noexcept { return xyz_.end(); }
             // inline std::vector<std::vector<double>>::const_iterator cbegin() const noexcept { return xyz_.cbegin(); }
             // inline std::vector<std::vector<double>>::const_iterator cend() const noexcept { return xyz_.cend(); }
+        
+        private:
+            coord_matrix_t xyz_;
     };
 
     
     template<class C>
     class Coordinates {
-        using ContainerType = C;
+        using container_t = C;
         private:
-            ContainerType xyz_;
+            container_t xyz_;
 
         public:
             Coordinates() {}
-            Coordinates(const int &natoms) : xyz_(ContainerType(natoms)) {}
+            Coordinates(const int &natoms) : xyz_(container_t(natoms)) {}
 
             inline decltype(auto) get_atom(const int & index) noexcept
             { return xyz_.get_atom(index); }
@@ -311,7 +312,7 @@ namespace Utils {
             inline double get_dihedral(const int& a_idx, const int& b_idx, const int& c_idx, const int& d_idx) noexcept
             { return xyz_.get_dihedral(a_idx, b_idx, c_idx, d_idx); }
             
-            inline boost::numeric::ublas::matrix<double>& to_boost_format() noexcept 
+            inline BoostXyzContainer::coord_matrix_t& to_boost_format() noexcept 
             { return xyz_.to_boost_format(); }
 
             // inline decltype(auto) begin() noexcept { return xyz_.begin(); }

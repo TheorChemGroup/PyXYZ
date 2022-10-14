@@ -8,6 +8,7 @@
 #include <numeric>
 #include <fstream>
 #include <chrono>
+#include <limits>
 
 #include <boost/lexical_cast.hpp>
 #include <boost/filesystem.hpp>
@@ -48,8 +49,8 @@ int Confpool::include(const std::string& filename) {
         
         auto description = mylines[cline + 1];
 
-        auto geom = CoordContainerType(natoms);
-        SymVector atom_types;
+        auto geom = coord_container_t(natoms);
+        symbol_container_t atom_types;
         for (unsigned int i = 2; i < natoms + 2; ++i)
         {
             if (cline + i >= mylines.size())
@@ -254,60 +255,62 @@ void Confpool::sort(const py::str& py_keyname, const py::kwargs& kwargs) {
         Utils::apply_permutation_in_place(pair.second, p);
 }
 
-// py::int_ Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff) {
-//     full_check();
-//     using namespace std::chrono;
-//     auto start_time = high_resolution_clock::now();
-
-//     unsigned int del_count = 0;
-//     const auto cutoff = py_rmsd_cutoff.cast<double>();
-//     const auto atom_ints = Utils::generate_atom_ints(sym_);
-//     RmsdCalculator rmsd(natoms, atom_ints);
-//     int rmsd_calc_count = 0;
-//     for (int i = coord_.size() - 1; i > 0; i--) {
-//         auto& curgeom = coord_[i].to_boost_format();
-//         for (int j = i - 1; j >= 0; j--) {
-//             auto& testgeom = coord_[j].to_boost_format();
-//             rmsd_calc_count++;
-//             if (rmsd.calc(curgeom, testgeom) < cutoff) {
-//                 remove_structure(i);
-//                 del_count += 1;
-//                 break;
-//             }
-//         }
-//     }
-//     auto stop_time = high_resolution_clock::now();
-//     duration<double, std::milli> fp_ms = stop_time - start_time;
-//     fmt::print("Time elapsed = {} ms\nPer RMSD calc = {} ms\n", fp_ms.count(), fp_ms.count() / rmsd_calc_count);
-
-//     resize();
-//     return del_count;
-// }
-
-py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff) {
+py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwargs& kwargs) {
     full_check();
+
+    double energy_threshold = 0.0;
+    double* energies;
+    bool use_energy_threshold = false;
+    if (kwargs.attr("__contains__")("energy_threshold").cast<bool>()) {
+        use_energy_threshold = true;
+        energy_threshold = kwargs["energy_threshold"].cast<double>();
+        auto energy_key = kwargs["energy_key"].cast<std::string>();
+        energies = &(keys_[energy_key][0]);
+    }
+
+    bool mirror_match = true;
+    if (kwargs.attr("__contains__")("mirror_match").cast<bool>()) {
+        mirror_match = kwargs["mirror_match"].cast<bool>();
+    }
+    
+    bool print_status = false;
+    if (kwargs.attr("__contains__")("print_status").cast<bool>()) {
+        print_status = kwargs["print_status"].cast<bool>();
+    }
+
     using namespace std::chrono;
     auto start_time = high_resolution_clock::now();
-
     unsigned int del_count = 0;
     const auto cutoff = py_rmsd_cutoff.cast<double>();
-    const auto atom_ints = Utils::generate_atom_ints(sym_);
-    RmsdCalculator rmsd(natoms, atom_ints);
-    double minimal_rmsd = 100.0; // FIX ME
+    
+    RmsdCalculator<isomorphism_container_t> rmsd(isomorphisms, simple_reorder, cutoff, mirror_match);
+    double minimal_rmsd = std::numeric_limits<double>::max();
     int min_pairA = -1, min_pairB = -1;
-    int rmsd_calc_count = 0;
+    int rmsd_calc_count = 0, skip_count = 0;
+    int start_size = coord_.size(),
+        full_set = start_size * (start_size - 1) / 2;
     for (int i = 0; i < coord_.size(); i++) {
+        if (print_status) {
+            double progress = (i + del_count) * (2 * start_size - (i + del_count) - 1) * 100;
+            progress /= 2 * full_set;
+            fmt::print("Progress {:5.2f}%, step = {}/{}\n", progress, i + del_count, start_size);
+        }
         double cur_min_rmsd = minimal_rmsd;
         int cur_min_pair = -1;
         auto& curgeom = coord_[i].to_boost_format();
         bool removed = false;
         for (int j = i - 1; j >= 0; j--) {
+            if (use_energy_threshold && (abs(energies[i] - energies[j]) > energy_threshold)) {
+                skip_count++;
+                continue;
+            }
+
             auto& testgeom = coord_[j].to_boost_format();
             auto rmsd_value = rmsd.calc(curgeom, testgeom);
             rmsd_calc_count++;
             if (rmsd_value < cutoff) {
                 remove_structure(i);
-                del_count += 1;
+                del_count++;
                 removed = true;
                 i--;
                 break;
@@ -327,7 +330,7 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff) {
     }
     auto stop_time = high_resolution_clock::now();
     duration<double, std::milli> fp_ms = stop_time - start_time;
-    fmt::print("RMSD calc statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms\n", fp_ms.count(), fp_ms.count() / rmsd_calc_count);
+    // fmt::print("RMSD calc statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms\n", fp_ms.count(), fp_ms.count() / rmsd_calc_count);
 
     if (min_pairA == -1)
         throw std::runtime_error("A bug detected. 314");
@@ -338,6 +341,9 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff) {
     res["MinRMSD_pairA"] = min_pairA;
     res["MinRMSD_pairB"] = min_pairB;
     res["MinRMSD"] = minimal_rmsd;
+    res["TimeElapsed"] = fp_ms.count();
+    res["NRMSDCalcs"] = rmsd_calc_count;
+    res["NSkipped"] = skip_count;
     resize();
     return res;
 }
@@ -414,6 +420,16 @@ inline py::list Confpool::key_to_list(const std::string& key) const {
     return res;
 }
 
+void Confpool::generate_connectivity(const int& index, const py::kwargs& kwargs) {
+    rmsd_graph = mt_module.attr("generate_connectivity")(this, index, kwargs).cast<py::object>();
+}
+
+py::int_ Confpool::generate_isomorphisms() {
+    isomorphisms = mt_module.attr("generate_isomorphisms")(rmsd_graph).cast<isomorphism_container_t>();
+    simple_reorder = py::list(rmsd_graph.attr("nodes")()).cast<single_isomorphism_t>();
+    return simple_reorder.size(); // Number of isomorphisms
+}
+
 py::array_t<double> Confpool::get_rmsd_matrix() {
     using namespace std::chrono;
     auto start_time = high_resolution_clock::now();
@@ -423,18 +439,18 @@ py::array_t<double> Confpool::get_rmsd_matrix() {
     double *coord_array = new double[size];
     
     int rmsd_calc_count = 0;
-    const auto atom_ints = Utils::generate_atom_ints(sym_);
-    RmsdCalculator rmsd(natoms, atom_ints);
-    for (size_t i = 0; i < nstructs; i++) {
-        auto& curgeom = coord_[i].to_boost_format();
-        for (size_t j = 0; j < i; j++) {
-            auto& testgeom = coord_[j].to_boost_format();
-            auto rmsd_value = rmsd.calc(curgeom, testgeom);
-            coord_array[i * nstructs + j] = rmsd_value;
-            coord_array[j * nstructs + i] = rmsd_value;
-            rmsd_calc_count++;
-        }
-    }
+    // const auto atom_ints = Utils::generate_atom_ints(sym_);
+    // RmsdCalculator rmsd(isomorphisms, simple_reorder);
+    // for (size_t i = 0; i < nstructs; i++) {
+    //     auto& curgeom = coord_[i].to_boost_format();
+    //     for (size_t j = 0; j < i; j++) {
+    //         auto& testgeom = coord_[j].to_boost_format();
+    //         auto rmsd_value = rmsd.calc(curgeom, testgeom);
+    //         coord_array[i * nstructs + j] = rmsd_value;
+    //         coord_array[j * nstructs + i] = rmsd_value;
+    //         rmsd_calc_count++;
+    //     }
+    // }
     auto stop_time = high_resolution_clock::now();
     duration<double, std::milli> fp_ms = stop_time - start_time;
     fmt::print("RMSD matrix statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms\n", fp_ms.count(), fp_ms.count() / rmsd_calc_count);
@@ -463,7 +479,7 @@ void Confpool::include_from_xyz(const py::array_t<double>& xyz, const py::str& d
         throw std::runtime_error(fmt::format("Expected dimensions ({}, {}). Got ({}, {})", natoms, 3, input_buf.shape[0], input_buf.shape[1]));
 
     full_check();
-    auto geom = CoordContainerType(natoms);
+    auto geom = coord_container_t(natoms);
     double* ptr1 = (double*)input_buf.ptr;
     for (int i = 0; i < input_buf.shape[0]; i++)
     {

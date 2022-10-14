@@ -17,16 +17,23 @@ class MolProxy;
 
 class Confpool {
     private:
-        using CoordContainerType = Utils::Coordinates<Utils::BoostXyzContainer>;
-        using SymVector = std::vector<std::string>;
-        SymVector sym_;
-
-        std::vector<CoordContainerType> coord_;
+        using coord_container_t = Utils::Coordinates<Utils::BoostXyzContainer>;
+        using symbol_container_t = std::vector<std::string>;
+        using single_isomorphism_t = std::vector<unsigned int>;
+        using isomorphism_container_t = std::vector<single_isomorphism_t>;
+ 
+        symbol_container_t sym_;
+        std::vector<coord_container_t> coord_;
         std::vector<std::string> descr_;
         std::unordered_map<std::string, std::vector<double>> keys_;
         std::vector<MolProxy> proxies_;
+        isomorphism_container_t isomorphisms;
+        single_isomorphism_t simple_reorder;
         unsigned int natoms;
         unsigned int iteration_idx;
+        py::object rmsd_graph;
+        py::module_ mt_module; 
+ 
         int include(const std::string& filename);
         void resize();
         void remove_structure(const int& idx);
@@ -38,7 +45,7 @@ class Confpool {
         inline py::list get_atom_symbols() const noexcept { return py::cast(sym_); }
 
     public:
-        Confpool() : natoms(0) {}
+        Confpool() : natoms(0), rmsd_graph(py::none()), mt_module(py::module::import("moltopology")) { }
         Confpool& __iter__();
         MolProxy __next__();
         py::object __getitem__(const py::object& key);
@@ -55,17 +62,20 @@ class Confpool {
         py::int_ filter(const py::function& py_parser);
         py::int_ upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff);
         py::int_ lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff);
-        py::dict rmsd_filter(const py::float_& py_rmsd_cutoff);
+        py::dict rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwargs& kwargs);
 
         py::int_ count(const py::function& py_criterion);
+
+        void generate_connectivity(const int& index, const py::kwargs& kwargs);
+        py::int_ generate_isomorphisms();
 
         void sort(const py::str& py_keyname, const py::kwargs& kwargs);
         void save(const py::str& py_filename) const;
         py::dict as_table() const;
         py::array_t<double> get_rmsd_matrix();
 
-        inline const SymVector& symbols_access() const { return sym_; }
-        inline CoordContainerType& coord_access(const int& i) { return coord_[i]; }
+        inline const symbol_container_t& symbols_access() const { return sym_; }
+        inline coord_container_t& coord_access(const int& i) { return coord_[i]; }
         inline std::string& descr_access(const int& i) { return descr_[i]; }
         inline std::vector<double>& key_access(const std::string& key) { return keys_.at(key); }
         inline const std::unordered_map<std::string, std::vector<double>>& key_full_access() const { return keys_; }

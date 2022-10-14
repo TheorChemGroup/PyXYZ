@@ -35,6 +35,8 @@ PYBIND11_MODULE(confpool, m) {
         .def("upper_cutoff", &Confpool::upper_cutoff)
         .def("lower_cutoff", &Confpool::lower_cutoff)
         .def("sort", &Confpool::sort)
+        .def("generate_connectivity", &Confpool::generate_connectivity)
+        .def("generate_isomorphisms", &Confpool::generate_isomorphisms)
         .def("rmsd_filter", &Confpool::rmsd_filter)
         .def("get_rmsd_matrix", &Confpool::get_rmsd_matrix)
         .def("save", &Confpool::save)
