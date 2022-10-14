@@ -1,6 +1,6 @@
 import os
 import pyxyz
-from pyxyz import Confpool
+from pyxyz import Confpool, H2KC, KC2H
 import numpy as np
 # import pyxyz.test
 # pyxyz.test.run_tests()
@@ -9,22 +9,29 @@ if __name__ == "__main__":
     print("PYXYZ version = {}".format(pyxyz.__version__))
     p = Confpool()
     p.include_from_file("epic.xyz")
-    print("Number of molecules = {}".format(p.size))
+    print(f"Initial number of conformers = {p.size}")
 
-    H2KC = 627.509474063
-    KC2H = 1 / H2KC
     n_del = 0
-    p["Energy"] = lambda m: float(m.descr.strip())
-    p.sort("Energy")
-    p.generate_connectivity(0, mult=1.3, ignore_elements=['H'], sdf_name='lolkek.sdf')
-    print("Sasibaka")
+    p["Energy"] = lambda m: -float(m.descr.strip())
+    p.save('unchanged_prev.xyz')
+    x = p.sort("Energy", inplace=False)
+    p.save('unchanged.xyz')
+    x.save('changed.xyz')
+    raise Exception('pause')
+
+    n_del += p.upper_cutoff("Energy", 10.0 * KC2H)
+    p.generate_connectivity(0, mult=1.3, ignore_elements=[], sdf_name='connectivity_check.sdf')
     p.generate_isomorphisms()
-    print("SasibakaB")
-    n_del += p.rmsd_filter(0.2, energy_threshold=1*KC2H, energy_key='Energy', mirror_match=True, print_status=True)['DelCount']
-    print("{} confs were filtered in total".format(n_del))
-    print("Number of molecules = {}".format(p.size))
-    # p.descr = lambda m: "Conf #{}; Energy = {:6f} a.u.".format(m.idx + 1, m["Energy"])
-    p.save('check.xyz')
+
+    rmsd_status = p.rmsd_filter(0.2, energy_threshold=1.0 * KC2H, energy_key='Energy', mirror_match=True, print_status=True)
+    n_del += rmsd_status['DelCount']
+    print(f"{n_del} conformers were filtered in total")
+    newp = Confpool()
+    newp.include_subset(p, [rmsd_status["MinRMSD_pairA"], rmsd_status["MinRMSD_pairB"]])
+    newp.save("rmsd_value_test.xyz")
+    print(f"The minimal accepted rmsd is {rmsd_status['MinRMSD']}")
+    print(f"Number of conformers after filtering = {p.size}")
+    p.save('final.xyz')
 
     raise Exception('pause')
 

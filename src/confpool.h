@@ -59,9 +59,9 @@ class Confpool {
         void include_from_xyz(const py::array_t<double>& xyz, const py::str& descr);
         void include_subset(Confpool& other, const py::list& py_idxs);
         void float_from_descr(const py::str& keyname, const py::int_& idx);
-        py::int_ filter(const py::function& py_parser);
-        py::int_ upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff);
-        py::int_ lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff);
+        py::object filter(const py::function& py_parser, const py::kwargs& kwargs);
+        py::object upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs);
+        py::object lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs);
         py::dict rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwargs& kwargs);
 
         py::int_ count(const py::function& py_criterion);
@@ -69,10 +69,10 @@ class Confpool {
         void generate_connectivity(const int& index, const py::kwargs& kwargs);
         py::int_ generate_isomorphisms();
 
-        void sort(const py::str& py_keyname, const py::kwargs& kwargs);
+        py::object sort(const py::str& py_keyname, const py::kwargs& kwargs);
         void save(const py::str& py_filename) const;
         py::dict as_table() const;
-        py::array_t<double> get_rmsd_matrix();
+        py::array_t<double> get_rmsd_matrix(const py::kwargs& kwargs);
 
         inline const symbol_container_t& symbols_access() const { return sym_; }
         inline coord_container_t& coord_access(const int& i) { return coord_[i]; }

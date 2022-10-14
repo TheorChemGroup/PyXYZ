@@ -24,7 +24,7 @@ os.mkdir("build")
 mainwd = os.getcwd()
 os.chdir("./build")
 subprocess.run('cmake ..', shell=True)
-subprocess.run('make', shell=True)
+subprocess.run('make -j8', shell=True)
 os.chdir(mainwd)
 
 print("Creating release directory")

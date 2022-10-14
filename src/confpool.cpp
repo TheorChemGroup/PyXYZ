@@ -82,8 +82,20 @@ int Confpool::include(const std::string& filename) {
     return added_count;
 }
 
-py::int_ Confpool::filter(const py::function& py_criterion) {
+py::object Confpool::filter(const py::function& py_criterion, const py::kwargs& kwargs) {
     full_check();
+
+    bool inplace = true;
+    if (kwargs.attr("__contains__")("inplace").cast<bool>())
+        inplace = kwargs["inplace"].cast<bool>();
+    if (!inplace) {
+        kwargs["inplace"] = true;
+        auto obj = Confpool(*this);
+        py::dict res;
+        res["object"] = obj;
+        res["n_deleted"] = obj.filter(py_criterion, kwargs);
+        return res;
+    }
 
     unsigned int del_count = 0;
     for(int i = coord_.size() - 1; i >= 0; --i) {
@@ -93,7 +105,7 @@ py::int_ Confpool::filter(const py::function& py_criterion) {
         }
     }
     resize();
-    return del_count;
+    return py::cast(del_count);
 }
 
 py::int_ Confpool::count(const py::function& py_criterion) {
@@ -144,8 +156,21 @@ void Confpool::resize() {
     }
 }
 
-py::int_ Confpool::upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff) {
+py::object Confpool::upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs) {
     full_check();
+
+    bool inplace = true;
+    if (kwargs.attr("__contains__")("inplace").cast<bool>())
+        inplace = kwargs["inplace"].cast<bool>();
+    if (!inplace) {
+        kwargs["inplace"] = true;
+        auto obj = Confpool(*this);
+        py::dict res;
+        res["object"] = obj;
+        res["n_deleted"] = obj.upper_cutoff(py_keyname, py_cutoff, kwargs);
+        return res;
+    }
+
     const auto cutoff = py_cutoff.cast<double>();
     if (cutoff <= 0.0)
         throw std::runtime_error(fmt::format("Cutoff value must be > 0. {} given.", cutoff));
@@ -165,11 +190,24 @@ py::int_ Confpool::upper_cutoff(const py::str& py_keyname, const py::float_& py_
         }
     }
     resize();
-    return del_count;
+    return py::cast(del_count);
 }
 
-py::int_ Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff) {
+py::object Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs) {
     full_check();
+
+    bool inplace = true;
+    if (kwargs.attr("__contains__")("inplace").cast<bool>())
+        inplace = kwargs["inplace"].cast<bool>();
+    if (!inplace) {
+        kwargs["inplace"] = true;
+        auto obj = Confpool(*this);
+        py::dict res;
+        res["object"] = obj;
+        res["n_deleted"] = obj.lower_cutoff(py_keyname, py_cutoff, kwargs);
+        return res;
+    }
+
     const auto cutoff = py_cutoff.cast<double>();
     if (cutoff <= 0.0)
         throw std::runtime_error(fmt::format("Cutoff value must be > 0. {} given.", cutoff));
@@ -189,7 +227,7 @@ py::int_ Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& py_
         }
     }
     resize();
-    return del_count;
+    return py::cast(del_count);
 }
 
 void Confpool::save(const py::str& py_filename) const {
@@ -239,9 +277,19 @@ void Confpool::full_check() const {
             throw std::runtime_error(fmt::format("MolProxy #{} has number {} (must be equal)", i, proxies_[i].get_index()));
 }
 
-void Confpool::sort(const py::str& py_keyname, const py::kwargs& kwargs) {
+py::object Confpool::sort(const py::str& py_keyname, const py::kwargs& kwargs) {
     full_check();
-    
+
+    bool inplace = true;
+    if (kwargs.attr("__contains__")("inplace").cast<bool>())
+        inplace = kwargs["inplace"].cast<bool>();
+    if (!inplace) {
+        kwargs["inplace"] = true;
+        auto obj = Confpool(*this);
+        obj.sort(py_keyname, kwargs);
+        return py::cast(obj);
+    }
+
     bool ascend = true;
     if (kwargs.attr("__contains__")("ascending").cast<bool>())
         ascend = kwargs["ascending"].cast<bool>();
@@ -253,10 +301,22 @@ void Confpool::sort(const py::str& py_keyname, const py::kwargs& kwargs) {
     Utils::apply_permutation_in_place(coord_, p);
     for(auto& pair : keys_) // pair = key, std::vector<double>
         Utils::apply_permutation_in_place(pair.second, p);
+    return py::none();
 }
 
 py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwargs& kwargs) {
     full_check();
+
+    bool inplace = true;
+    if (kwargs.attr("__contains__")("inplace").cast<bool>())
+        inplace = kwargs["inplace"].cast<bool>();
+    if (!inplace) {
+        kwargs["inplace"] = true;
+        auto obj = Confpool(*this);
+        py::dict res = obj.rmsd_filter(py_rmsd_cutoff, kwargs);
+        res["object"] = py::cast(obj);
+        return res;
+    }
 
     double energy_threshold = 0.0;
     double* energies;
@@ -291,7 +351,7 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
         full_set = start_size * (start_size - 1) / 2;
     for (int i = 0; i < coord_.size(); i++) {
         if (print_status) {
-            double progress = (i + del_count) * (2 * start_size - (i + del_count) - 1) * 100;
+            double progress = (i + del_count - 1) * (i + del_count) * 100;
             progress /= 2 * full_set;
             fmt::print("Progress {:5.2f}%, step = {}/{}\n", progress, i + del_count, start_size);
         }
@@ -430,7 +490,7 @@ py::int_ Confpool::generate_isomorphisms() {
     return simple_reorder.size(); // Number of isomorphisms
 }
 
-py::array_t<double> Confpool::get_rmsd_matrix() {
+py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
     using namespace std::chrono;
     auto start_time = high_resolution_clock::now();
 
@@ -438,19 +498,35 @@ py::array_t<double> Confpool::get_rmsd_matrix() {
     const size_t size = nstructs * nstructs;
     double *coord_array = new double[size];
     
+    bool mirror_match = true;
+    if (kwargs.attr("__contains__")("mirror_match").cast<bool>()) {
+        mirror_match = kwargs["mirror_match"].cast<bool>();
+    }
+
+    bool print_status = false;
+    if (kwargs.attr("__contains__")("print_status").cast<bool>()) {
+        print_status = kwargs["print_status"].cast<bool>();
+    }
+
+    RmsdCalculator<isomorphism_container_t> rmsd(isomorphisms, simple_reorder, -1.0, mirror_match);
     int rmsd_calc_count = 0;
-    // const auto atom_ints = Utils::generate_atom_ints(sym_);
-    // RmsdCalculator rmsd(isomorphisms, simple_reorder);
-    // for (size_t i = 0; i < nstructs; i++) {
-    //     auto& curgeom = coord_[i].to_boost_format();
-    //     for (size_t j = 0; j < i; j++) {
-    //         auto& testgeom = coord_[j].to_boost_format();
-    //         auto rmsd_value = rmsd.calc(curgeom, testgeom);
-    //         coord_array[i * nstructs + j] = rmsd_value;
-    //         coord_array[j * nstructs + i] = rmsd_value;
-    //         rmsd_calc_count++;
-    //     }
-    // }
+    int start_size = coord_.size(),
+        full_set = start_size * (start_size - 1) / 2;
+    for (int i = 0; i < coord_.size(); i++) {
+        if (print_status) {
+            double progress = (i - 1) * i * 100;
+            progress /= 2 * full_set;
+            fmt::print("Progress {:5.2f}%, step = {}/{}\n", progress, i, start_size);
+        }
+        auto& curgeom = coord_[i].to_boost_format();
+        for (int j = i - 1; j >= 0; j--) {
+            auto& testgeom = coord_[j].to_boost_format();
+            auto rmsd_value = rmsd.calc(curgeom, testgeom);
+            coord_array[i * nstructs + j] = rmsd_value;
+            coord_array[j * nstructs + i] = rmsd_value;
+            rmsd_calc_count++;
+        }
+    }
     auto stop_time = high_resolution_clock::now();
     duration<double, std::milli> fp_ms = stop_time - start_time;
     fmt::print("RMSD matrix statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms\n", fp_ms.count(), fp_ms.count() / rmsd_calc_count);
