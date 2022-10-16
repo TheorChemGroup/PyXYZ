@@ -59,8 +59,8 @@ for dep in deps:
         sseq = ['cp',dep, "release/pyxyz/"]
         subprocess.run(sseq, stdout=subprocess.PIPE)
 os.remove("release/pyxyz/confpool.so")
-# for dllfile in glob.glob("save_dlls/*dll"):
-    # shutil.copy2(dllfile, "release/pyxyz/")
+for dllfile in glob.glob("save_dlls/*dll"):
+    shutil.copy2(dllfile, "release/pyxyz/")
 
 for file in glob.glob("win_release_files/pyxyz/*"):
     if os.path.isfile(file):

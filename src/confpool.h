@@ -36,7 +36,7 @@ class Confpool {
         unsigned int natoms;
         unsigned int iteration_idx;
         py::object rmsd_graph;
-        py::module_ mt_module; 
+        py::module_ mt_module, regex_module; 
  
         int include(const std::string& filename);
         void resize();
@@ -56,6 +56,7 @@ class Confpool {
                 natoms = 0;
                 rmsd_graph = py::none();
                 mt_module = py::module::import("moltopology");
+                regex_module = py::module::import("regexutils");
             } else {
                 // fmt::print("Initializing as copy\n");
                 *this = Confpool(copy.cast<const Confpool&>());

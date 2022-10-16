@@ -26,9 +26,9 @@ add_definitions( -DBOOST_ALL_DYN_LINK )
 endif()
 
 find_package (Eigen3 REQUIRED NO_MODULE)
-find_package(Boost COMPONENTS system filesystem regex REQUIRED)
+find_package(Boost COMPONENTS system filesystem  REQUIRED) #regex
 find_package(GSL REQUIRED)
 pybind11_add_module(confpool src/main.cpp src/confpool.cpp src/utils.cpp src/molproxy.cpp)
 target_compile_options(confpool PRIVATE -pedantic -O3 -D NDEBUG -DBOOST_UBLAS_NDEBUG)
 target_link_options(confpool PRIVATE -pedantic -O3 -D NDEBUG -DBOOST_UBLAS_NDEBUG)
-target_link_libraries(confpool PRIVATE fmt::fmt Eigen3::Eigen GSL::gslcblas ${Boost_LIBRARIES})
+target_link_libraries(confpool PRIVATE fmt::fmt Eigen3::Eigen GSL::gslcblas) # ${Boost_LIBRARIES}

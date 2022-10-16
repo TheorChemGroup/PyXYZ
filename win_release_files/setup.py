@@ -6,5 +6,5 @@ setup(
     author='Nikolai Krivoshchapov',
     python_requires='==3.{ver}.*',
     packages=['pyxyz'],
-    package_data={'pyxyz': ['__init__.py', 'confpool.pyd', '*.dll', 'test/*', 'moltopology/*']}
+    package_data={'pyxyz': ['__init__.py', 'confpool.pyd', '*.dll', 'test/*', 'moltopology/*', 'regexutils.py']}
 )

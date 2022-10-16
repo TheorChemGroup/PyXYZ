@@ -13,7 +13,7 @@
 #include <boost/lexical_cast.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
-#include <boost/regex.hpp>
+// #include <boost/regex.hpp>
 // #include <boost/regex_traits.hpp>
 
 #include "confpool.h"
@@ -579,17 +579,16 @@ void Confpool::float_from_descr(const py::str& keyname, const py::int_& py_idx) 
         throw std::runtime_error(fmt::format("Index must be 1 or greater. {} was given.", py_idx.cast<int>()));
 
     auto idx = py_idx.cast<int>() - 1;
-    boost::regex float_regex(R"###([-+]?(?:\d*\.\d+|\d+))###");
-    boost::regex int_regex(R"(^\d+$)");
+    std::string float_regex = R"###([-+]?(?:\d*\.\d+|\d+))###";
+    std::string int_regex = R"(^\d+$)";
     for(int i = 0; i < coord_.size(); ++i) {
-        boost::sregex_token_iterator end;
         int count = 0;
         double myvalue;
-        for (boost::sregex_token_iterator it(descr_[i].begin(), descr_[i].end(), float_regex, 0); it != end; it++) {
-            boost::smatch int_match;
-            if (!boost::regex_search(static_cast<std::string>(*it), int_match, int_regex)) {
+        py::list float_matches = regex_module.attr("get_matches")(float_regex, descr_[i]);
+        for (const auto& float_part : float_matches) {
+            if (regex_module.attr("get_matches")(int_regex, float_part).cast<py::list>().size() == 0) {
                 if (count == idx) {
-                    myvalue = boost::lexical_cast<double>(*it);
+                    myvalue = boost::lexical_cast<double>(float_part.cast<std::string>());
                     break;
                 }
                 count += 1;
