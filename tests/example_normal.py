@@ -8,13 +8,16 @@ import numpy as np
 if __name__ == "__main__":
     print("PYXYZ version = {}".format(pyxyz.__version__))
     p = Confpool()
-    p.include_from_file("epic.xyz")
+    p.include_from_file("testset2.xyz")
     print(f"Initial number of conformers = {p.size}")
 
     n_del = 0
-    p["Energy"] = lambda m: -float(m.descr.strip())
+    p["Energy"] = lambda m: float(m.descr.strip())
     p.save('unchanged_prev.xyz')
     x = p.sort("Energy", inplace=False)
+    x.generate_connectivity(0, mult=1.3, ignore_elements=[], sdf_name='connectivity_check.sdf')
+    x.generate_isomorphisms()
+    rmsd_status = x.rmsd_filter(0.2, energy_threshold=1.0 * KC2H, energy_key='Energy', mirror_match=True, print_status=True)
     p.save('unchanged.xyz')
     x.save('changed.xyz')
     raise Exception('pause')

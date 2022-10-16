@@ -1,54 +1,117 @@
 import os
-from .. import Confpool
+from .. import Confpool, H2KC, KC2H
+
+# def run_tests():
+# from pyxyz import Confpool
+
+# H2KC = 627.509474063
+# KC2H = 1 / H2KC
+DOUBLE_THR = 1e-6
+
+def is_float(inp):
+    if isinstance(inp, str):
+        is_float = False
+        try:
+            float(inp)
+            is_float = True
+        except:
+            pass
+        return is_float
+    else:
+        return isinstance(inp, float) or isinstance(inp, int)
+
+
+def is_int(inp):
+    if isinstance(inp, str):
+        is_int = False
+        try:
+            int(inp)
+            is_int = True
+        except:
+            pass
+        return is_int
+    else:
+        return isinstance(inp, int)
+
+def match_lists(a, b):
+    # print("{} vs. {}".format(repr(a), repr(b)))
+    assert len(a) == len(b), "Sizes f={}, myf={}".format(len(a), len(b))
+    if len(a) == 0:
+        print("Len {} vs. {}".format(repr(a), repr(b)))
+        return True
+    okay = True
+    for item_a, item_b in zip(a, b):
+        if isinstance(item_a, list) and isinstance(item_b, list):
+            # if not match_lists(item_a, item_b):
+            #     print("Lists {} vs. {}".format(repr(item_a), repr(item_b)))
+            okay = okay and match_lists(item_a, item_b)
+        elif is_int(item_a) and is_int(item_b):
+            # if not a == b:
+            #     print("Ints {} vs. {}".format(repr(item_a), repr(item_b)))
+            okay = okay and (a == b)
+        elif is_float(item_a) and is_float(item_b):
+            if not (abs(item_a - item_b) < DOUBLE_THR):
+                print("Floats {} vs. {}".format(repr(item_a), repr(item_b)))
+            okay = okay and (abs(item_a - item_b) < DOUBLE_THR)
+        else:
+            raise RuntimeError("Unexpected types of {} and {}".format(repr(a), repr(b)))
+    return okay
 
 def run_tests():
-    # from pyxyz import Confpool
-    H2KC = 627.509474063
-    KC2H = 1 / H2KC
     curdir = os.path.dirname(os.path.realpath(__file__))
+    def to_abs(path):
+        return os.path.join(curdir, path)
     print("Running tests...")
 
     p = Confpool()
-    p.include_from_file(os.path.join(curdir, "hydrogen_atom.xyz"))
+    p.include_from_file(to_abs("hydrogen_atom.xyz"))
     assert p.size == 1
 
     p = Confpool()
-    p.include_from_file(os.path.join(curdir, "aminoacid_single.xyz"))
+    p.include_from_file(to_abs("aminoacid_single.xyz"))
     p.filter(lambda m: m.l(1, 19) < 2.0)
     assert p.size == 0
 
     p = Confpool()
-    p.include_from_file(os.path.join(curdir, "aminoacid_ensemble.xyz"))
+    p.include_from_file(to_abs("aminoacid_ensemble.xyz"))
     p["Energy"] = lambda m: float(m.descr.strip())
     p.upper_cutoff("Energy", 5.0 * KC2H)
+    p.descr = lambda m: "Conf #{}; Energy = {:9f} a.u.".format(m.idx + 1, m["Energy"])
+    p.float_from_descr("Energy_check", 1)
+    assert match_lists(p["Energy"], p["Energy_check"]), f'{p["Energy"]} vs.\n {p["Energy_check"]}'
     p.filter(lambda m: m.l(1, 19) < 2.0)
+
     p.sort("Energy")
     p.descr = lambda m: "Energy = {}".format(m["Energy"])
-    p.save(os.path.join(curdir, "aminoacid_ensemble_current.xyz"))
+    p.save(to_abs("aminoacid_ensemble_current.xyz"))
     assert p.size == 2
     assert len(repr(p[0].xyz)) > 0
     assert len(repr(p[1].xyz)) > 0
-    ref_data = open(os.path.join(curdir, "aminoacid_ensemble_ref.xyz"), 'r').read()
-    current_data = open(os.path.join(curdir, "aminoacid_ensemble_current.xyz"), 'r').read()
+    ref_data = open(to_abs("aminoacid_ensemble_ref.xyz"), 'r').read()
+    current_data = open(to_abs("aminoacid_ensemble_current.xyz"), 'r').read()
     assert ref_data == current_data
 
     p = Confpool()
-    p.include_from_file(os.path.join(curdir, "crest_conformersA.xyz"))
-    p.include_from_file(os.path.join(curdir, "crest_conformersB.xyz"))
+    p.include_from_file(to_abs("crest_conformersA.xyz"))
+    p.include_from_file(to_abs("crest_conformersB.xyz"))
     assert p.size == 365
     n_del = 0
     p["Energy"] = lambda m: float(m.descr.strip())
     n_del += p.upper_cutoff("Energy", 5.0 * KC2H)
     assert n_del == 62
+    p_new = p.sort("Energy", inplace=False)
     p.sort("Energy")
+    assert match_lists(p["Energy"], p_new["Energy"])
+    p.generate_connectivity(0, mult=1.3, sdf_name=to_abs('test_topology.sdf'), ignore_elements=['HCarbon'], add_bonds=[[13, 23]])
+    p.generate_isomorphisms()
     n_del += p.rmsd_filter(0.3)['DelCount']
     p.descr = lambda m: "Conf #{}; Energy = {:6f} a.u.".format(m.idx + 1, m["Energy"])
-    assert n_del == 333
+    assert n_del == 330
 
     p["H2O dist"] = lambda m: m.l(26, 27)
     for i in range(p.size):
         assert isinstance(p[i].l(26, 27), float)
-    assert p.count(lambda m: m["H2O dist"] < 1.8) == 25
+    assert p.count(lambda m: m["H2O dist"] < 1.8) == 27
 
     def quality_check(m):
         if m["H2O dist"] < 1.8:
@@ -67,20 +130,23 @@ def run_tests():
     min_ener = min(p["Energy"]) # p["Energy"] creates a list of floats
     p["E.Rel"] = lambda m: H2KC * (m["Energy"] - min_ener)
     p.descr = lambda m: "{}; E(rel.)={:3f} kcal/mol".format(m.descr, m["E.Rel"])
-    p.save('check.xyz')
+    p.save(to_abs('check.xyz'))
 
     p = Confpool()
-    p.include_from_file(os.path.join(curdir, "crest_conformersA.xyz"))
-    p.include_from_file(os.path.join(curdir, "crest_conformersB.xyz"))
+    p.include_from_file(to_abs("crest_conformersA.xyz"))
+    p.include_from_file(to_abs("crest_conformersB.xyz"))
     p["Energy"] = lambda m: float(m.descr.strip())
     p.sort("Energy")
+    p.generate_connectivity(0, mult=1.3, sdf_name=to_abs('test_topology.sdf'), ignore_elements=['HCarbon'], add_bonds=[[13, 23]])
+    p.generate_isomorphisms()
     rmsd_res = p.rmsd_filter(0.3)
     newp = Confpool()
     newp.include_subset(p, [rmsd_res["MinRMSD_pairA"], rmsd_res["MinRMSD_pairB"]])
+    assert p.get_rmsd_matrix().shape == (p.size, p.size)
     assert newp.size == 2
-    assert rmsd_res["MinRMSD_pairA"] == 14
-    assert rmsd_res["MinRMSD_pairB"] == 12
-    
+    assert rmsd_res["MinRMSD_pairA"] == 18
+    assert rmsd_res["MinRMSD_pairB"] == 8
+
     for i in range(p.size):
         if hbond_condition(p[i]) and p[i].l(26, 27) < 1.8:
             p[i]["MyCondition"] = 1.0

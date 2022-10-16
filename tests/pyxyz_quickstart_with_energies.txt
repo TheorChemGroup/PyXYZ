@@ -1,9 +1,38 @@
-from pyxyz import Confpool, KC2H
+from pyxyz import Confpool, KC2H, H2KC # Coefficients of kcal <-> Hartree conversions
+import numpy as np
 
 p = Confpool()
 p.include_from_file("initial_set.xyz") # <--- Set the filename
-print(f"Initial number of conformers = {p.size}")
+p["Energy"] = lambda m: float(m.descr.strip())
+p.save('checkA.xyz')
+p.generate_connectivity(0, mult=1.3)
+p.generate_isomorphisms()
 
+# All these won't modify the original pool (p)
+p_new = Confpool(p) # Creates a copy of p
+
+p_new = p.sort("Energy", inplace=False) # Returns a modified copy of p
+res = p.upper_cutoff("Energy", 2.0 * KC2H, inplace=False)
+p_new = res['Object']
+print(f"New pool ({p_new.size}) has {res['DelCount']} less structures compared to the initial one ({p.size})")
+
+res = p.lower_cutoff("Energy", 2.0 * KC2H, inplace=False)
+p_new = res['Object'] # Returns a modified copy of p
+print(f"New pool ({p_new.size}) has {res['DelCount']} less structures compared to the initial one ({p.size})")
+
+res = p.filter(lambda m: '69' in str(m["Energy"]), inplace=False)
+p_new = res['Object'] # Returns a modified copy of p
+print(f"The nice pool ({p_new.size}) has {res['DelCount']} less structures compared to the initial one ({p.size})")
+
+res = p.rmsd_filter(0.2, inplace=False)
+p_new = res['Object'] # Returns a modified copy of p
+print(f"New pool ({p_new.size}) has {res['DelCount']} less structures compared to the initial one ({p.size})")
+
+p_new.save('checkB.xyz')
+print(f"Initial number of conformers = {p.size}")
+print(f"Initial number of conformers = {p_new.size}")
+
+raise Exception('pause')
 n_del = 0
 p["Energy"] = lambda m: float(m.descr.strip())
 p.sort("Energy")
@@ -35,8 +64,8 @@ Conformation
 
 """
 atom_symbols = p.atom_symbols
-for i in range(p.size):
-    xyz = p[i].xyz
+for i, m in enumerate(p):
+    xyz = m.xyz
     xyzlines = []
     for j, symbol in enumerate(atom_symbols):
         xyzlines.append("%2s %14.6f %14.6f %14.6f" % (symbol, *xyz[j]))

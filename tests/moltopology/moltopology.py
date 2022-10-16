@@ -31,7 +31,7 @@ def write_sdf(G, p, index, fname):
         f.write("\n".join(lines))
 
 def generate_connectivity(p, index, kwargs): # ignore_elements=[], mult=1.0, sdf_name=None
-    default_keys = {'ignore_elements': [], 'mult': 1.0, 'sdf_name': None}
+    default_keys = {'ignore_elements': [], 'mult': 1.0, 'sdf_name': None, 'add_bonds': [], 'remove_bonds': []}
     for key in default_keys:
         if key not in kwargs:
             kwargs[key] = default_keys[key]
@@ -55,6 +55,15 @@ def generate_connectivity(p, index, kwargs): # ignore_elements=[], mult=1.0, sdf
             save_atoms.append(node)
     
     mysubgraph = mygraph.subgraph(save_atoms)
+    for bond in kwargs['add_bonds']:
+        atA, atB = bond[0] - 1, bond[1] - 1
+        assert mysubgraph.has_node(atA) and mysubgraph.has_node(atB)
+        mysubgraph.add_edge(atA, atB)
+    for bond in kwargs['remove_bonds']:
+        atA, atB = bond[0] - 1, bond[1] - 1
+        assert mysubgraph.has_node(atA) and mysubgraph.has_node(atB)
+        mysubgraph.remove_edge(atA, atB)
+    
     if kwargs['sdf_name'] is not None:
         write_sdf(mysubgraph, p, index, kwargs['sdf_name'])
     return mysubgraph

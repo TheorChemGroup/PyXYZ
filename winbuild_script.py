@@ -3,10 +3,19 @@ import os, sys, shutil, subprocess, glob, ntpath
 # raise Exception('E')
 ver = int(sys.argv[1])
 setup_lines = open("win_release_files/setup.py", 'r').readlines()
+myversion = None
 for i in range(len(setup_lines)):
     if '{ver}' in setup_lines[i]:
         setup_lines[i] = setup_lines[i].format(ver=ver)
+        if 'version=' in setup_lines[i]:
+            myversion = setup_lines[i].split("'")[1]
 setup_text = ''.join(setup_lines)
+
+init_lines = open("win_release_files/pyxyz/__init__.py", 'r').readlines()
+for i in range(len(init_lines)):
+    if '{ver}' in init_lines[i]:
+        init_lines[i] = init_lines[i].format(ver=repr(myversion))
+init_text = ''.join(init_lines)
 
 try:
     shutil.rmtree("build/")
@@ -66,4 +75,6 @@ print("Done creating release directory")
 print("Updating setup.py")
 with open("release/setup.py", 'w') as f:
     f.write(setup_text)
+with open("release/pyxyz/__init__.py", 'w') as f:
+    f.write(init_text)
 print("Done updating setup.py")

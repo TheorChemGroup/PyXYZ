@@ -31,8 +31,8 @@ Conformation
 
 """
 atom_symbols = p.atom_symbols
-for i in range(p.size):
-    xyz = p[i].xyz
+for i, m in enumerate(p):
+    xyz = m.xyz
     xyzlines = []
     for j, symbol in enumerate(atom_symbols):
         xyzlines.append("%2s %14.6f %14.6f %14.6f" % (symbol, *xyz[j]))

@@ -8,6 +8,10 @@
 #include <iostream>
 #include <vector>
 #include <unordered_map>
+
+#include "fmt/core.h"
+#include "fmt/args.h"
+
 #include "utils.h"
 // #include "molproxy.h"
 
@@ -45,7 +49,19 @@ class Confpool {
         inline py::list get_atom_symbols() const noexcept { return py::cast(sym_); }
 
     public:
-        Confpool() : natoms(0), rmsd_graph(py::none()), mt_module(py::module::import("moltopology")) { }
+        Confpool(const Confpool &) = default;
+        Confpool(const py::object& copy) {
+            if (copy.is(py::none())) {
+                // fmt::print("Initializing as new\n");
+                natoms = 0;
+                rmsd_graph = py::none();
+                mt_module = py::module::import("moltopology");
+            } else {
+                // fmt::print("Initializing as copy\n");
+                *this = Confpool(copy.cast<const Confpool&>());
+                // fmt::print("Copied as size {}\n", this->coord_.size());
+            }
+        }
         Confpool& __iter__();
         MolProxy __next__();
         py::object __getitem__(const py::object& key);
@@ -59,9 +75,9 @@ class Confpool {
         void include_from_xyz(const py::array_t<double>& xyz, const py::str& descr);
         void include_subset(Confpool& other, const py::list& py_idxs);
         void float_from_descr(const py::str& keyname, const py::int_& idx);
-        py::object filter(const py::function& py_parser, const py::kwargs& kwargs);
-        py::object upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs);
-        py::object lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs);
+        py::object filter(const py::function& py_parser, const py::bool_& inplace);
+        py::object upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::bool_& inplace);
+        py::object lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::bool_& inplace);
         py::dict rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwargs& kwargs);
 
         py::int_ count(const py::function& py_criterion);
@@ -69,7 +85,7 @@ class Confpool {
         void generate_connectivity(const int& index, const py::kwargs& kwargs);
         py::int_ generate_isomorphisms();
 
-        py::object sort(const py::str& py_keyname, const py::kwargs& kwargs);
+        py::object sort(const py::str& py_keyname, const py::bool_& py_ascend, const py::bool_& inplace);
         void save(const py::str& py_filename) const;
         py::dict as_table() const;
         py::array_t<double> get_rmsd_matrix(const py::kwargs& kwargs);

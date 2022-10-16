@@ -16,9 +16,6 @@
 #include <boost/regex.hpp>
 // #include <boost/regex_traits.hpp>
 
-#include "fmt/core.h"
-#include "fmt/args.h"
-
 #include "confpool.h"
 #include "molproxy.h"
 #include "rmsd.h"
@@ -82,18 +79,14 @@ int Confpool::include(const std::string& filename) {
     return added_count;
 }
 
-py::object Confpool::filter(const py::function& py_criterion, const py::kwargs& kwargs) {
+py::object Confpool::filter(const py::function& py_criterion, const py::bool_& inplace) {
     full_check();
 
-    bool inplace = true;
-    if (kwargs.attr("__contains__")("inplace").cast<bool>())
-        inplace = kwargs["inplace"].cast<bool>();
     if (!inplace) {
-        kwargs["inplace"] = true;
-        auto obj = Confpool(*this);
         py::dict res;
-        res["object"] = obj;
-        res["n_deleted"] = obj.filter(py_criterion, kwargs);
+        auto obj = Confpool(*this);
+        res["DelCount"] = obj.filter(py_criterion, true);
+        res["Object"] = obj;
         return res;
     }
 
@@ -156,18 +149,14 @@ void Confpool::resize() {
     }
 }
 
-py::object Confpool::upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs) {
+py::object Confpool::upper_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::bool_& inplace) {
     full_check();
 
-    bool inplace = true;
-    if (kwargs.attr("__contains__")("inplace").cast<bool>())
-        inplace = kwargs["inplace"].cast<bool>();
     if (!inplace) {
-        kwargs["inplace"] = true;
-        auto obj = Confpool(*this);
         py::dict res;
-        res["object"] = obj;
-        res["n_deleted"] = obj.upper_cutoff(py_keyname, py_cutoff, kwargs);
+        auto obj = Confpool(*this);
+        res["DelCount"] = obj.upper_cutoff(py_keyname, py_cutoff, true);
+        res["Object"] = obj;
         return res;
     }
 
@@ -193,18 +182,14 @@ py::object Confpool::upper_cutoff(const py::str& py_keyname, const py::float_& p
     return py::cast(del_count);
 }
 
-py::object Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::kwargs& kwargs) {
+py::object Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& py_cutoff, const py::bool_& inplace) {
     full_check();
 
-    bool inplace = true;
-    if (kwargs.attr("__contains__")("inplace").cast<bool>())
-        inplace = kwargs["inplace"].cast<bool>();
     if (!inplace) {
-        kwargs["inplace"] = true;
-        auto obj = Confpool(*this);
         py::dict res;
-        res["object"] = obj;
-        res["n_deleted"] = obj.lower_cutoff(py_keyname, py_cutoff, kwargs);
+        auto obj = Confpool(*this);
+        res["DelCount"] = obj.lower_cutoff(py_keyname, py_cutoff, true);
+        res["Object"] = obj;
         return res;
     }
 
@@ -277,22 +262,19 @@ void Confpool::full_check() const {
             throw std::runtime_error(fmt::format("MolProxy #{} has number {} (must be equal)", i, proxies_[i].get_index()));
 }
 
-py::object Confpool::sort(const py::str& py_keyname, const py::kwargs& kwargs) {
+py::object Confpool::sort(const py::str& py_keyname, const py::bool_& py_ascend, const py::bool_& inplace) {
     full_check();
 
-    bool inplace = true;
-    if (kwargs.attr("__contains__")("inplace").cast<bool>())
-        inplace = kwargs["inplace"].cast<bool>();
     if (!inplace) {
-        kwargs["inplace"] = true;
         auto obj = Confpool(*this);
-        obj.sort(py_keyname, kwargs);
+        obj.sort(py_keyname, py_ascend, true);
         return py::cast(obj);
     }
 
-    bool ascend = true;
-    if (kwargs.attr("__contains__")("ascending").cast<bool>())
-        ascend = kwargs["ascending"].cast<bool>();
+    // bool ascend = true;
+    // if (kwargs.attr("__contains__")("ascending").cast<bool>())
+    //     ascend = kwargs["ascending"].cast<bool>();
+    bool ascend = py_ascend.cast<bool>();
 
     const auto keyname = py_keyname.cast<std::string>();
     auto p = Utils::sort_permutation(keys_[keyname], ascend);
@@ -314,7 +296,7 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
         kwargs["inplace"] = true;
         auto obj = Confpool(*this);
         py::dict res = obj.rmsd_filter(py_rmsd_cutoff, kwargs);
-        res["object"] = py::cast(obj);
+        res["Object"] = py::cast(obj);
         return res;
     }
 
@@ -487,7 +469,7 @@ void Confpool::generate_connectivity(const int& index, const py::kwargs& kwargs)
 py::int_ Confpool::generate_isomorphisms() {
     isomorphisms = mt_module.attr("generate_isomorphisms")(rmsd_graph).cast<isomorphism_container_t>();
     simple_reorder = py::list(rmsd_graph.attr("nodes")()).cast<single_isomorphism_t>();
-    return simple_reorder.size(); // Number of isomorphisms
+    return isomorphisms.size(); // Number of isomorphisms
 }
 
 py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
@@ -593,8 +575,10 @@ void Confpool::include_subset(Confpool& other, const py::list& py_idxs) {
 void Confpool::float_from_descr(const py::str& keyname, const py::int_& py_idx) {
     full_check();
     prepare_key(keyname);
+    if (py_idx <= 0)
+        throw std::runtime_error(fmt::format("Index must be 1 or greater. {} was given.", py_idx.cast<int>()));
 
-    auto idx = py_idx.cast<int>();
+    auto idx = py_idx.cast<int>() - 1;
     boost::regex float_regex(R"###([-+]?(?:\d*\.\d+|\d+))###");
     boost::regex int_regex(R"(^\d+$)");
     for(int i = 0; i < coord_.size(); ++i) {
