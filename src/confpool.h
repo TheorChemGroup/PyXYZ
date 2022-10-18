@@ -38,7 +38,7 @@ class Confpool {
         py::object rmsd_graph;
         py::module_ mt_module, regex_module; 
  
-        int include(const std::string& filename);
+        int include(const py::str& filename);
         void resize();
         void remove_structure(const int& idx);
         void remove_key(const std::string& keyname);

@@ -13,6 +13,7 @@
 #include <Eigen/Dense>
 #include <gsl/gsl_cblas.h>
 #include "utils.h"
+#include <fmt/xchar.h>
 
 # define DOUBLE_THRESHOLD 0.9999999999
 // #include <boost/type_index.hpp>
@@ -22,13 +23,14 @@ namespace py = pybind11;
 
 
 namespace Utils {
-    std::vector<std::string> readlines(const std::string& filename) {
-        std::ifstream infile(filename);
+    std::vector<std::string> readlines(const std::wstring& filename) {
+        std::ifstream infile(filename.c_str(), std::ios::in | std::ios::binary);
         std::string str;
         std::vector<std::string> reslines;
 
         if(!infile)
-            throw std::runtime_error("File " + filename + " not found");
+            throw std::runtime_error("File not foune " + std::string(filename.begin(), filename.end()));
+            // throw std::runtime_error(fmt::format(L"File {} not found", filename));
 
         while (std::getline(infile, str))
         {

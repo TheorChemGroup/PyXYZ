@@ -15,6 +15,8 @@
 
 #include <Eigen/Dense>
 #include <gsl/gsl_cblas.h>
+#include "fmt/core.h"
+#include "fmt/args.h"
 
 # define DOUBLE_THRESHOLD 0.9999999999
 // #include <boost/type_index.hpp>
@@ -34,7 +36,7 @@ namespace Utils {
         c.erase(std::remove_if(c.begin(), c.end(), predicate), c.end());
     }
 
-    std::vector<std::string> readlines(const std::string& filename);
+    std::vector<std::string> readlines(const std::wstring& filename);
 
     template<class T> double get_distance(const T&, const T&) noexcept;
     inline double get_distance_raw(const double* a_xyz, const double* b_xyz) noexcept {

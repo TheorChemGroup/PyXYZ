@@ -29,8 +29,8 @@ py::int_ Confpool::include_from_file(const py::str& py_filename) {
     return include(filename);
 }
 
-int Confpool::include(const std::string& filename) {
-    auto mylines = Utils::readlines(filename);
+int Confpool::include(const py::str& filename) {
+    auto mylines = Utils::readlines(filename.cast<std::wstring>());
     // for (int i = 0; i < mylines.size(); ++i)
         // fmt::print("{} -- {}\n", i, mylines[i]);
     int cline = 0;
@@ -51,13 +51,13 @@ int Confpool::include(const std::string& filename) {
         for (unsigned int i = 2; i < natoms + 2; ++i)
         {
             if (cline + i >= mylines.size())
-                throw std::runtime_error(fmt::format("Unexpected number of atoms (expected {}, nlines={}). Check {}", natoms, mylines.size(), filename));
+                throw std::runtime_error(fmt::format("Unexpected number of atoms (expected {}, nlines={}). Check {}", natoms, mylines.size(), filename.cast<std::string>()));
             
             std::vector<std::string> parts;
             boost::algorithm::trim(mylines[cline + i]);
             boost::split(parts, mylines[cline + i], boost::is_any_of(" "), boost::token_compress_on);
             if(parts.size() != 4)
-                throw std::runtime_error("Unexpected number of parts in line. Check " + filename);
+                throw std::runtime_error("Unexpected number of parts in line. Check " + filename.cast<std::string>());
             
             atom_types.push_back(parts[0]);
             geom.set_atom(i - 2, {boost::lexical_cast<double>(parts[1].c_str()),
@@ -68,7 +68,7 @@ int Confpool::include(const std::string& filename) {
         if (sym_.size() == 0)
             sym_ = atom_types;
         else if (sym_ != atom_types)
-            throw std::runtime_error("Unexpected atom types. Check " + filename);
+            throw std::runtime_error("Unexpected atom types. Check " + filename.cast<std::string>());
         
         coord_.push_back(geom);
         descr_.push_back(description);
@@ -217,7 +217,7 @@ py::object Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& p
 
 void Confpool::save(const py::str& py_filename) const {
     full_check();
-    const auto filename = py_filename.cast<std::string>();
+    const auto filename = py_filename.cast<std::wstring>();
 
     auto natoms_str = boost::lexical_cast<std::string>(natoms);
     std::vector<std::string> reslines;
@@ -232,7 +232,7 @@ void Confpool::save(const py::str& py_filename) const {
     }
 
     auto joined = boost::algorithm::join(reslines, "\n");
-    std::ofstream out(filename);
+    std::ofstream out(filename.c_str(), std::ios::in | std::ios::binary);
     out << joined << "\n\n\n";
     out.close();
 }
