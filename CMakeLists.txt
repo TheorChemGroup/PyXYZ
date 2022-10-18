@@ -17,16 +17,17 @@ include_directories(eigen/Eigen)
 
 
 if (WIN32)
-# disable autolinking in boost
-add_definitions( -DBOOST_ALL_NO_LIB )
+    # disable autolinking in boost
+    add_definitions( -DBOOST_ALL_NO_LIB )
 
-# force all boost libraries to dynamic link (we already disabled
-# autolinking, so I don't know why we need this, but we do!)
-add_definitions( -DBOOST_ALL_DYN_LINK )
+    # force all boost libraries to dynamic link (we already disabled
+    # autolinking, so I don't know why we need this, but we do!)
+    add_definitions( -DBOOST_ALL_DYN_LINK )
+    add_definitions( -DISUCK=1)
 endif()
 
 find_package (Eigen3 REQUIRED NO_MODULE)
-find_package(Boost COMPONENTS system filesystem  REQUIRED) #regex
+find_package(Boost COMPONENTS system filesystem REQUIRED) #regex
 find_package(GSL REQUIRED)
 pybind11_add_module(confpool src/main.cpp src/confpool.cpp src/utils.cpp src/molproxy.cpp)
 target_compile_options(confpool PRIVATE -pedantic -O3 -D NDEBUG -DBOOST_UBLAS_NDEBUG)

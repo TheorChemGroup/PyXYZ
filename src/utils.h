@@ -36,7 +36,10 @@ namespace Utils {
         c.erase(std::remove_if(c.begin(), c.end(), predicate), c.end());
     }
 
-    std::vector<std::string> readlines(const std::wstring& filename);
+    std::vector<std::string> readlines(const py::str& filename);
+    #ifdef ISUCK
+        std::string ConvertFromUtf16ToUtf8(const std::wstring& wstr);
+    #endif
 
     template<class T> double get_distance(const T&, const T&) noexcept;
     inline double get_distance_raw(const double* a_xyz, const double* b_xyz) noexcept {

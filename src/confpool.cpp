@@ -10,11 +10,16 @@
 #include <chrono>
 #include <limits>
 
+#ifdef ISUCK
+    #include <windows.h>
+    #include <stdio.h>
+    #include <wchar.h>
+    #include <string.h>
+#endif
+
 #include <boost/lexical_cast.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
-// #include <boost/regex.hpp>
-// #include <boost/regex_traits.hpp>
 
 #include "confpool.h"
 #include "molproxy.h"
@@ -25,12 +30,12 @@ namespace py = pybind11;
 
 
 py::int_ Confpool::include_from_file(const py::str& py_filename) {
-    const auto filename = py_filename.cast<std::string>();
-    return include(filename);
+    return include(py_filename);
 }
 
 int Confpool::include(const py::str& filename) {
-    auto mylines = Utils::readlines(filename.cast<std::wstring>());
+    auto mylines = Utils::readlines(filename);
+    const auto filename_str = filename.cast<std::string>();
     // for (int i = 0; i < mylines.size(); ++i)
         // fmt::print("{} -- {}\n", i, mylines[i]);
     int cline = 0;
@@ -51,13 +56,13 @@ int Confpool::include(const py::str& filename) {
         for (unsigned int i = 2; i < natoms + 2; ++i)
         {
             if (cline + i >= mylines.size())
-                throw std::runtime_error(fmt::format("Unexpected number of atoms (expected {}, nlines={}). Check {}", natoms, mylines.size(), filename.cast<std::string>()));
+                throw std::runtime_error(fmt::format("Unexpected number of atoms (expected {}, nlines={}). Check {}", natoms, mylines.size(), filename_str));
             
             std::vector<std::string> parts;
             boost::algorithm::trim(mylines[cline + i]);
             boost::split(parts, mylines[cline + i], boost::is_any_of(" "), boost::token_compress_on);
             if(parts.size() != 4)
-                throw std::runtime_error("Unexpected number of parts in line. Check " + filename.cast<std::string>());
+                throw std::runtime_error("Unexpected number of parts in line. Check " + filename_str);
             
             atom_types.push_back(parts[0]);
             geom.set_atom(i - 2, {boost::lexical_cast<double>(parts[1].c_str()),
@@ -68,7 +73,7 @@ int Confpool::include(const py::str& filename) {
         if (sym_.size() == 0)
             sym_ = atom_types;
         else if (sym_ != atom_types)
-            throw std::runtime_error("Unexpected atom types. Check " + filename.cast<std::string>());
+            throw std::runtime_error("Unexpected atom types. Check " + filename_str);
         
         coord_.push_back(geom);
         descr_.push_back(description);
@@ -217,7 +222,6 @@ py::object Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& p
 
 void Confpool::save(const py::str& py_filename) const {
     full_check();
-    const auto filename = py_filename.cast<std::wstring>();
 
     auto natoms_str = boost::lexical_cast<std::string>(natoms);
     std::vector<std::string> reslines;
@@ -232,7 +236,11 @@ void Confpool::save(const py::str& py_filename) const {
     }
 
     auto joined = boost::algorithm::join(reslines, "\n");
-    std::ofstream out(filename.c_str(), std::ios::in | std::ios::binary);
+    #ifdef ISUCK
+        std::ofstream out(Utils::ConvertFromUtf16ToUtf8(py_filename.cast<std::wstring>())); //filename.c_str(), std::ios::in | std::ios::binary
+    #else
+        std::ofstream out(py_filename.cast<std::string>());
+    #endif
     out << joined << "\n\n\n";
     out.close();
 }

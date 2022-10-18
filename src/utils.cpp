@@ -3,6 +3,13 @@
 #include <math.h>
 #include <numeric>
 
+#ifdef ISUCK
+    #include <windows.h>
+    #include <stdio.h>
+    #include <wchar.h>
+    #include <string.h>
+#endif
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
@@ -23,13 +30,30 @@ namespace py = pybind11;
 
 
 namespace Utils {
-    std::vector<std::string> readlines(const std::wstring& filename) {
-        std::ifstream infile(filename.c_str(), std::ios::in | std::ios::binary);
+    #ifdef ISUCK
+        std::string ConvertFromUtf16ToUtf8(const std::wstring& wstr) {
+            std::string convertedString;
+            int requiredSize = WideCharToMultiByte(CP_ACP, 0, wstr.c_str(), -1, 0, 0, 0, 0);
+            if (requiredSize > 0) {
+                std::vector<char> buffer(requiredSize);
+                WideCharToMultiByte(CP_ACP, 0, wstr.c_str(), -1, &buffer[0], requiredSize, 0, 0);
+                convertedString.assign(buffer.begin(), buffer.end() - 1);
+            } 
+            return convertedString;
+        }
+    #endif
+    
+    std::vector<std::string> readlines(const py::str& filename) {
+        #ifdef ISUCK
+            std::ifstream infile(ConvertFromUtf16ToUtf8(filename.cast<std::wstring>())); // filename.cast<std::wstring>().c_str(), std::ios::in | std::ios::binary
+        #else
+            std::ifstream infile(filename.cast<std::string>());
+        #endif
         std::string str;
         std::vector<std::string> reslines;
 
         if(!infile)
-            throw std::runtime_error("File not foune " + std::string(filename.begin(), filename.end()));
+            throw std::runtime_error("File not found " + filename.cast<std::string>());
             // throw std::runtime_error(fmt::format(L"File {} not found", filename));
 
         while (std::getline(infile, str))
