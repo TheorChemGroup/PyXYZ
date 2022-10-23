@@ -333,6 +333,8 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
     unsigned int del_count = 0;
     const auto cutoff = py_rmsd_cutoff.cast<double>();
     
+    if (isomorphisms.size() == 0)
+        throw std::runtime_error("No isomorphisms were generated yet. Run generate_connectivity and generate_isomorphisms");
     RmsdCalculator<isomorphism_container_t> rmsd(isomorphisms, simple_reorder, cutoff, mirror_match);
     double minimal_rmsd = std::numeric_limits<double>::max();
     int min_pairA = -1, min_pairB = -1;
@@ -380,11 +382,10 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
     }
     auto stop_time = high_resolution_clock::now();
     duration<double, std::milli> fp_ms = stop_time - start_time;
-    // fmt::print("RMSD calc statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms\n", fp_ms.count(), fp_ms.count() / rmsd_calc_count);
 
-    if (min_pairA == -1)
+    if ((min_pairA == -1) && (coord_.size() > 1))
         throw std::runtime_error("A bug detected. 314");
-    if (min_pairB == -1)
+    if ((min_pairB == -1) && (coord_.size() > 1))
         throw std::runtime_error("A bug detected. 316");
     py::dict res;
     res["DelCount"] = del_count;
@@ -446,6 +447,10 @@ void Confpool::__setattr__(const py::str& py_attr, const py::object& value) {
         if (!py::isinstance<py::function>(value))
             throw std::runtime_error(fmt::format("Expected a function for description modification. Got a {}", py::repr(value).cast<std::string>()));
         modify_descr(value.cast<py::function>());
+    } else if (attr == "atom_symbols") {
+        if (!py::isinstance<py::list>(value))
+            throw std::runtime_error(fmt::format("Expected a list of strs. Got a {}", py::repr(value).cast<std::string>()));
+        sym_ = value.cast<symbol_container_t>();
     } else {
         throw std::runtime_error(fmt::format("Unknown attr {}", attr));
     }
@@ -534,12 +539,15 @@ py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
 }
 
 void Confpool::include_from_xyz(const py::array_t<double>& xyz, const py::str& descr) {
-    if (natoms == 0)
-        throw std::runtime_error("The object is unintialized");
-    
     py::buffer_info input_buf = xyz.request();
     if (input_buf.ndim != 2)
         throw std::runtime_error("numpy.ndarray dims must be 2!");
+
+    if (natoms == 0) {
+        natoms = input_buf.shape[0];
+        sym_ = symbol_container_t(natoms);
+        fmt::print("The object is initialized with {} atoms and empty element symbols.\n", natoms);
+    }
 
     if ((input_buf.shape[0] != natoms) || (input_buf.shape[1] != 3))
         throw std::runtime_error(fmt::format("Expected dimensions ({}, {}). Got ({}, {})", natoms, 3, input_buf.shape[0], input_buf.shape[1]));
