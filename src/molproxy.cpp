@@ -36,6 +36,15 @@ py::float_ MolProxy::v(const py::int_& a, const py::int_& b, const py::int_& c)
 py::float_ MolProxy::z(const py::int_& a, const py::int_& b, const py::int_& c, const py::int_& d)
 { return base_->coord_access(idx_).get_dihedral(a - 1, b - 1, c - 1, d - 1); }
 
+py::tuple MolProxy::rmsd(const MolProxy& other) {
+    if (this->base_ != other.base_)
+        throw std::runtime_error("Base classes appear to be different");
+
+    
+
+    return py::make_tuple();
+}
+
 inline py::array_t<double> MolProxy::get_xyz() {
     const size_t size = base_->get_natoms() * 3;
     double *coord_array = new double[size];

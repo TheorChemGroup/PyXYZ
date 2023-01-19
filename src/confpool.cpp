@@ -26,6 +26,8 @@
 #include "rmsd.h"
 #include "utils.h"
 
+#include <boost/type_index.hpp>
+
 namespace py = pybind11;
 
 
@@ -328,6 +330,23 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
         print_status = kwargs["print_status"].cast<bool>();
     }
 
+    bool use_rmsd_matrix = false;
+    py::buffer_info rmsd_buffer;
+    py::array_t<double> rmsd_matrix;
+    double* rmsd_matrix_raw = nullptr;
+    if (kwargs.attr("__contains__")("rmsd_matrix").cast<bool>()) {
+        use_rmsd_matrix = true;
+        rmsd_matrix = kwargs["rmsd_matrix"].cast<py::array_t<double>>();
+        rmsd_buffer = rmsd_matrix.request();
+        if ((rmsd_matrix.shape(0) != coord_.size()) || (rmsd_matrix.shape(1) != coord_.size())) {
+            throw std::runtime_error(fmt::format("Mismatch between dimensions of RMSD matrix {}x{} and Nstructures={}", 
+                                rmsd_matrix.shape(0), rmsd_matrix.shape(1), coord_.size()));
+        }
+        rmsd_matrix_raw = static_cast<double *>(rmsd_buffer.ptr);
+        // using boost::typeindex::type_id_with_cvr;
+        // py_print("The type of param is " + type_id_with_cvr<decltype(rmsd_matrix)>().pretty_name());
+    }
+    
     using namespace std::chrono;
     auto start_time = high_resolution_clock::now();
     unsigned int del_count = 0;
@@ -341,11 +360,19 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
     int rmsd_calc_count = 0, skip_count = 0;
     int start_size = coord_.size(),
         full_set = start_size * (start_size - 1) / 2;
+    
+    std::vector<int> struct_idxs;
+    if (use_rmsd_matrix) {
+        for (int i = 0; i < coord_.size(); ++i)
+            struct_idxs.push_back(i);
+        struct_idxs.shrink_to_fit();
+    }
+
     for (int i = 0; i < coord_.size(); i++) {
         if (print_status) {
             double progress = (i + del_count - 1) * (i + del_count) * 100;
             progress /= 2 * full_set;
-            fmt::print("Progress {:5.2f}%, step = {}/{}\n", progress, i + del_count, start_size);
+            py_print(fmt::format("Progress {:5.2f}%, step = {}/{}", progress, i + del_count, start_size));
         }
         double cur_min_rmsd = minimal_rmsd;
         int cur_min_pair = -1;
@@ -357,11 +384,23 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
                 continue;
             }
 
-            auto& testgeom = coord_[j].to_boost_format();
-            auto rmsd_value = rmsd.calc(curgeom, testgeom);
+            double rmsd_value;
+            if (use_rmsd_matrix) {
+                rmsd_value = rmsd_matrix.at(struct_idxs[i], struct_idxs[j]);
+            } else {
+                auto& testgeom = coord_[j].to_boost_format();
+                rmsd_value = rmsd.calc(curgeom, testgeom);
+            }
             rmsd_calc_count++;
             if (rmsd_value < cutoff) {
                 remove_structure(i);
+                
+                if (use_rmsd_matrix) {
+                    auto c_it = struct_idxs.begin();
+                    std::advance(c_it, i);
+                    struct_idxs.erase(c_it);
+                }
+
                 del_count++;
                 removed = true;
                 i--;
@@ -507,14 +546,15 @@ py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
     int rmsd_calc_count = 0;
     int start_size = coord_.size(),
         full_set = start_size * (start_size - 1) / 2;
+    std::cout << "RMSD Matrix:" << std::endl;
     for (int i = 0; i < coord_.size(); i++) {
         if (print_status) {
             double progress = (i - 1) * i * 100;
             progress /= 2 * full_set;
-            fmt::print("Progress {:5.2f}%, step = {}/{}\n", progress, i, start_size);
+            py_print(fmt::format("Progress {:5.2f}%, step = {}/{}", progress, i, start_size));
         }
         auto& curgeom = coord_[i].to_boost_format();
-        for (int j = i - 1; j >= 0; j--) {
+        for (int j = i; j >= 0; j--) {
             auto& testgeom = coord_[j].to_boost_format();
             auto rmsd_value = rmsd.calc(curgeom, testgeom);
             coord_array[i * nstructs + j] = rmsd_value;
@@ -524,7 +564,7 @@ py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
     }
     auto stop_time = high_resolution_clock::now();
     duration<double, std::milli> fp_ms = stop_time - start_time;
-    fmt::print("RMSD matrix statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms\n", fp_ms.count(), fp_ms.count() / rmsd_calc_count);
+    py_print(fmt::format("RMSD matrix statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms", fp_ms.count(), fp_ms.count() / rmsd_calc_count));
     
     py::capsule free_when_done(coord_array, [](void *f) {
         double *foo = reinterpret_cast<double *>(f);
@@ -546,7 +586,7 @@ void Confpool::include_from_xyz(const py::array_t<double>& xyz, const py::str& d
     if (natoms == 0) {
         natoms = input_buf.shape[0];
         sym_ = symbol_container_t(natoms);
-        fmt::print("The object is initialized with {} atoms and empty element symbols.\n", natoms);
+        py_print(fmt::format("The object is initialized with {} atoms and empty element symbols.", natoms));
     }
 
     if ((input_buf.shape[0] != natoms) || (input_buf.shape[1] != 3))
@@ -600,9 +640,9 @@ void Confpool::float_from_descr(const py::str& keyname, const py::int_& py_idx) 
     for(int i = 0; i < coord_.size(); ++i) {
         int count = 0;
         double myvalue;
-        py::list float_matches = regex_module.attr("get_matches")(float_regex, descr_[i]);
+        py::list float_matches = utils_module.attr("get_matches")(float_regex, descr_[i]);
         for (const auto& float_part : float_matches) {
-            if (regex_module.attr("get_matches")(int_regex, float_part).cast<py::list>().size() == 0) {
+            if (utils_module.attr("get_matches")(int_regex, float_part).cast<py::list>().size() == 0) {
                 if (count == idx) {
                     myvalue = boost::lexical_cast<double>(float_part.cast<std::string>());
                     break;

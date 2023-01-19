@@ -36,7 +36,7 @@ class Confpool {
         unsigned int natoms;
         unsigned int iteration_idx;
         py::object rmsd_graph;
-        py::module_ mt_module, regex_module; 
+        py::module_ mt_module, utils_module; 
  
         int include(const py::str& filename);
         void resize();
@@ -56,7 +56,7 @@ class Confpool {
                 natoms = 0;
                 rmsd_graph = py::none();
                 mt_module = py::module::import("moltopology");
-                regex_module = py::module::import("regexutils");
+                utils_module = py::module::import("utils");
             } else {
                 // fmt::print("Initializing as copy\n");
                 *this = Confpool(copy.cast<const Confpool&>());
@@ -101,6 +101,10 @@ class Confpool {
         inline void prepare_key(const std::string& keyname) noexcept {
             if (keys_.find(keyname) == keys_.end())
                 keys_[keyname] = std::vector<double>(coord_.size());
+        }
+
+        inline void py_print(const std::string& text) noexcept {
+            utils_module.attr("py_print")(py::cast(text));
         }
 };
 

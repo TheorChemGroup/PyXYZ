@@ -1,25 +1,24 @@
-import os
-import confpool
+# import os
+# import confpool
 # import numpy as np
 # import pyxyz.test
 # pyxyz.test.run_tests()
 
 if __name__ == "__main__":
-    p = confpool.Confpool()
-    p.include_from_file("epic.xyz")
-    print("Number of molecules = {}".format(p.size))
-
+    from pyxyz import Confpool
     H2KC = 627.509474063
     KC2H = 1 / H2KC
-    n_del = 0
-    p["Energy"] = lambda m: float(m.descr.strip())
-    p.sort("Energy")
-    p.generate_connectivity(0, mult=1.3, ignore_elements=['H'], sdf_name='lolkek.sdf')
-    print("Sasibaka")
-    p.generate_isomorphisms()
-    print("SasibakaB")
-    n_del += p.rmsd_filter(0.2, energy_threshold=1*KC2H, energy_key='Energy', mirror_match=False, print_status=False)['DelCount']
-    print("{} confs were filtered in total".format(n_del))
-    print("Number of molecules = {}".format(p.size))
-    # p.descr = lambda m: "Conf #{}; Energy = {:6f} a.u.".format(m.idx + 1, m["Energy"])
-    p.save('check.xyz')
+    p = Confpool()
+    p.include_from_file("epic.xyz")
+    print(f"Initial number of conformers = {p.size}")
+
+    p.generate_connectivity(0, mult=1.3, ignore_elements=[], sdf_name='connectivity_check.sdf')
+    niso = p.generate_isomorphisms()
+    print(f"Number of isomorphisms = {niso}")
+    my_rmsd_matrix = p.get_rmsd_matrix(mirror_match=True, print_status=True)
+    print(repr(my_rmsd_matrix))
+    data = p.rmsd_filter(0.2, mirror_match=True, print_status=True, rmsd_matrix=my_rmsd_matrix) # rmsd_matrix=my_rmsd_matrix
+    print(repr(data))
+
+# Without matrix: {'DelCount': 1199, 'MinRMSD_pairA': 455, 'MinRMSD_pairB': 443, 'MinRMSD': 0.20024485691159896, 'TimeElapsed': 6287.969241, 'NRMSDCalcs': 109517, 'NSkipped': 0}
+# With matrix:  {'DelCount': 1199, 'MinRMSD_pairA': 455, 'MinRMSD_pairB': 443, 'MinRMSD': 0.20024485691159896, 'TimeElapsed': 58.796413, 'NRMSDCalcs': 109517, 'NSkipped': 0}
