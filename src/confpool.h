@@ -90,6 +90,7 @@ class Confpool {
         void save(const py::str& py_filename) const;
         py::dict as_table() const;
         py::array_t<double> get_rmsd_matrix(const py::kwargs& kwargs);
+        py::tuple calc_rmsd(const int& idxA, const int& idxB, const py::kwargs& kwargs);
 
         inline const symbol_container_t& symbols_access() const { return sym_; }
         inline coord_container_t& coord_access(const int& i) { return coord_[i]; }
@@ -97,6 +98,7 @@ class Confpool {
         inline std::vector<double>& key_access(const std::string& key) { return keys_.at(key); }
         inline const std::unordered_map<std::string, std::vector<double>>& key_full_access() const { return keys_; }
         inline const int get_natoms() const noexcept { return natoms; }
+        py::object get_connectivity() { return this->rmsd_graph; }
         
         inline void prepare_key(const std::string& keyname) noexcept {
             if (keys_.find(keyname) == keys_.end())

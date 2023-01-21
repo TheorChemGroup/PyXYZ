@@ -243,7 +243,7 @@ void Confpool::save(const py::str& py_filename) const {
     #else
         std::ofstream out(py_filename.cast<std::string>());
     #endif
-    out << joined << "\n\n\n";
+    out << joined << "\n";
     out.close();
 }
 
@@ -546,7 +546,6 @@ py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
     int rmsd_calc_count = 0;
     int start_size = coord_.size(),
         full_set = start_size * (start_size - 1) / 2;
-    std::cout << "RMSD Matrix:" << std::endl;
     for (int i = 0; i < coord_.size(); i++) {
         if (print_status) {
             double progress = (i - 1) * i * 100;
@@ -652,6 +651,21 @@ void Confpool::float_from_descr(const py::str& keyname, const py::int_& py_idx) 
         }
         keys_[keyname][i] = myvalue;
     }
+}
+
+py::tuple Confpool::calc_rmsd(const int& idxA, const int& idxB, const py::kwargs& kwargs) {
+    bool mirror_match = true;
+    if (kwargs.attr("__contains__")("mirror_match").cast<bool>()) {
+        mirror_match = kwargs["mirror_match"].cast<bool>();
+    }
+
+    if (isomorphisms.size() == 0)
+        throw std::runtime_error("No isomorphisms were generated yet. Run generate_connectivity and generate_isomorphisms");
+    
+    RmsdCalculator<isomorphism_container_t> rmsd(isomorphisms, simple_reorder, -1.0, mirror_match);
+    auto& curgeom = coord_[idxA].to_boost_format();
+    auto& testgeom = coord_[idxB].to_boost_format();
+    return rmsd.manual_calc(curgeom, testgeom);
 }
 
 Confpool& Confpool::__iter__() {

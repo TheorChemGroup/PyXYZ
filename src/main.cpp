@@ -14,6 +14,8 @@ PYBIND11_MODULE(confpool, m) {
         .def("l", &MolProxy::l)
         .def("v", &MolProxy::v)
         .def("z", &MolProxy::z)
+        .def("rmsd", &MolProxy::rmsd)
+        .def("get_connectivity", &MolProxy::get_connectivity)
         ;
 
     py::class_<Confpool>(m, "Confpool")
@@ -39,6 +41,7 @@ PYBIND11_MODULE(confpool, m) {
         .def("generate_isomorphisms", &Confpool::generate_isomorphisms)
         .def("rmsd_filter", &Confpool::rmsd_filter)
         .def("get_rmsd_matrix", &Confpool::get_rmsd_matrix)
+        .def("get_connectivity", &Confpool::get_connectivity)
         .def("save", &Confpool::save)
         .def("as_table", &Confpool::as_table)
         ;

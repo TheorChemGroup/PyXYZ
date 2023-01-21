@@ -36,13 +36,10 @@ py::float_ MolProxy::v(const py::int_& a, const py::int_& b, const py::int_& c)
 py::float_ MolProxy::z(const py::int_& a, const py::int_& b, const py::int_& c, const py::int_& d)
 { return base_->coord_access(idx_).get_dihedral(a - 1, b - 1, c - 1, d - 1); }
 
-py::tuple MolProxy::rmsd(const MolProxy& other) {
+py::tuple MolProxy::rmsd(const MolProxy& other, const py::kwargs& kwargs) {
     if (this->base_ != other.base_)
-        throw std::runtime_error("Base classes appear to be different");
-
-    
-
-    return py::make_tuple();
+        throw std::runtime_error("Structures appear to be from different Confpool objects");
+    return this->base_->calc_rmsd(this->idx_, other.idx_, kwargs);
 }
 
 inline py::array_t<double> MolProxy::get_xyz() {

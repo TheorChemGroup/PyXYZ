@@ -139,6 +139,56 @@ namespace Utils {
                 coord -= mean;
         }
     }
+    
+    template<class MType>
+    void make_centered(MType& xyzs, double* center) {
+        using boost::numeric::ublas::matrix_column;
+        using boost::numeric::ublas::sum;
+        auto size = xyzs.size1();
+        for(int i = 0; i < 3; ++i) {
+            matrix_column<MType> c(xyzs, i);
+            double mean = sum(c)/size;
+            center[i] = mean;
+            for(auto& coord : c)
+                coord -= mean;
+        }
+    }
+
+    template<class MType>
+    py::array_t<double> ublas_matrix_to_np(const MType& m) {
+        const size_t size = m.size1() * m.size2();
+        double *data_array = new double[size];
+        for (unsigned int i = 0; i < m.size1(); ++i)
+            for (unsigned int j = 0; j < m.size2(); ++j)
+                data_array[m.size2() * i + j] = m(i, j);
+        py::capsule free_when_done(data_array, [](void *f) {
+            double *foo = reinterpret_cast<double *>(f);
+            delete[] foo;
+        });
+        
+        return py::array_t<double>(
+            std::vector<long unsigned int>{m.size1(), m.size2()},
+            data_array,
+            free_when_done);
+    }
+    
+    template<class VType>
+    py::array_t<double> ublas_vector_to_np(const VType& v) {
+        const size_t size = v.size();
+        double *data_array = new double[size];
+        for (unsigned int i = 0; i < v.size(); ++i)
+            data_array[i] = v(i);
+        py::capsule free_when_done(data_array, [](void *f) {
+            double *foo = reinterpret_cast<double *>(f);
+            delete[] foo;
+        });
+        
+        return py::array_t<double>(
+            {v.size()}, // shape
+            {8}, // C-style contiguous strides for double
+            data_array, // the data pointer
+            free_when_done);
+    }
 
     template<class MType>
     void fill_xyz_matrix(MType& xyz_matr, const py::list& py_xyzs) {

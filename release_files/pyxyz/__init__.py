@@ -12,15 +12,29 @@ if mypath not in sys.path:
 H2KC = 627.509474063
 KC2H = 1 / H2KC
 
-from confpool import Confpool
+from .cpp_part import Confpool
 
-def _rmsd_interval(self, min_rmsd, max_rmsd, matr):
+def _rmsd_interval(self, start_rmsd, end_rmsd, matr):
+    min_rmsd = min(start_rmsd, end_rmsd)
+    max_rmsd = max(start_rmsd, end_rmsd)
     assert matr.ndim == 2
     assert matr.shape[0] == len(self) and matr.shape[1] == len(self)
 
+    import pandas as pd
+
+    df = {'molA': [], 'molB': [], 'rmsd': []}
     for i in range(matr.shape[0]):
         for j in range(i):
             if matr[i, j] > min_rmsd and matr[i, j] < max_rmsd:
-                yield self[i], self[j]
+                df['molA'].append(i)
+                df['molB'].append(j)
+                df['rmsd'].append(matr[i, j])
+    df = pd.DataFrame(df)
+    df.sort_values(by=['rmsd'], ascending=(start_rmsd < end_rmsd), inplace=True)
+    
+    for _, item in df.iterrows():
+        yield self[int(item['molA'])], self[int(item['molB'])], item['rmsd']
 
-Confpool.rmsd_interval = _rmsd_interval
+from .molgraph import Molecule
+
+Confpool.rmsd_fromto = _rmsd_interval

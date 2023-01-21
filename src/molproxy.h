@@ -18,7 +18,8 @@ class MolProxy {
         py::float_ v(const py::int_& a, const py::int_& b, const py::int_& c);
         py::float_ z(const py::int_& a, const py::int_& b, const py::int_& c, const py::int_& d);
 
-        // TODO Add getter of RMSD and optimal rotation matrix
+        py::tuple rmsd(const MolProxy& other, const py::kwargs& kwargs);
+        py::object get_connectivity() { return base_->get_connectivity(); }
 
         const int get_index() const { return idx_; }
 

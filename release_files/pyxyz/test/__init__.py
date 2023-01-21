@@ -146,6 +146,17 @@ def run_tests():
     assert newp.size == 2
     assert rmsd_res["MinRMSD_pairA"] == 18
     assert rmsd_res["MinRMSD_pairB"] == 8
+    n_deleted = rmsd_res['DelCount']
+    p = Confpool()
+    p.include_from_file(to_abs("crest_conformersA.xyz"))
+    p.include_from_file(to_abs("crest_conformersB.xyz"))
+    p["Energy"] = lambda m: float(m.descr.strip())
+    p.sort("Energy")
+    p.generate_connectivity(0, mult=1.3, sdf_name=to_abs('test_topology.sdf'), ignore_elements=['HCarbon'], add_bonds=[[13, 23]])
+    p.generate_isomorphisms()
+    rmsd_matrix = p.get_rmsd_matrix()
+    rmsd_res = p.rmsd_filter(0.3, rmsd_matrix=rmsd_matrix)
+    assert rmsd_res['DelCount'] == n_deleted
 
     for i in range(p.size):
         if hbond_condition(p[i]) and p[i].l(26, 27) < 1.8:

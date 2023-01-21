@@ -31,6 +31,7 @@ class RmsdCalculator {
         template <std::size_t N> using FVector = boost::numeric::ublas::fixed_vector<double, N>;
         using ElemVector = boost::numeric::ublas::vector<int>;
         using XYZVector = boost::numeric::ublas::fixed_vector<int, 3>;
+        using CoordVector = boost::numeric::ublas::fixed_vector<double, 3>;
         using MatrixSlice = boost::numeric::ublas::matrix_slice<Matrix>;
 
         using IndArray = boost::numeric::ublas::indirect_array<boost::numeric::ublas::vector<int>>;
@@ -76,7 +77,6 @@ class RmsdCalculator {
                 
                 Eigen::Map<const Eigen::Matrix<double, 3, 3, Eigen::RowMajor>> C_ei(&C(0, 0));
                 Eigen::JacobiSVD<Eigen::Matrix3d, Eigen::ComputeThinU | Eigen::ComputeThinV> svd(C_ei);
-                // std::copy(svd.singularValues().cbegin(), svd.singularValues().cend(), S.begin());
                 
                 auto U_ei = svd.matrixU();
                 for (unsigned int i = 0; i < 3; ++i)
@@ -95,8 +95,6 @@ class RmsdCalculator {
                 noalias(U) = prod(V, W);
                 p_coord = prod(p_coord, U);
 
-                // Matrix diff(p_coord);
-                // noalias(diff) -= q_coord;
                 noalias(p_coord) -= q_coord;
                 for (auto i = &p_coord(0, 0); i < &p_coord(n_atoms - 1, 2) + 1; ++i)
                     *i *= *i; // Nice
@@ -109,6 +107,62 @@ class RmsdCalculator {
             }
             // std::cout << "RMSD = " << best_rmsd << std::endl;
             return best_rmsd;
+        }
+
+        py::tuple manual_calc(Matrix& p_all, Matrix& q_all) {
+            double best_rmsd = std::numeric_limits<double>::max();
+            FMatrix<3, 3> U_best;
+            CoordVector q_center;
+            for(const auto& isomorphism : isomorphisms) {
+                for(int i = 0; i < n_atoms; ++i) { // Must apply all rearrangements right here!
+                    for(int j = 0; j < 3; ++j) {
+                        p_coord(i, j) = p_all(simple_reorder[i], j);
+                        q_coord(i, j) = q_all(isomorphism[i], j);
+                    }
+                }
+
+                Utils::make_centered(p_coord);
+                Utils::make_centered(q_coord, &q_center(0));
+
+                FMatrix<3, 3> C, V, W;
+                FVector<3> S;
+                noalias(C) = prod(trans(p_coord), q_coord);
+                
+                Eigen::Map<const Eigen::Matrix<double, 3, 3, Eigen::RowMajor>> C_ei(&C(0, 0));
+                Eigen::JacobiSVD<Eigen::Matrix3d, Eigen::ComputeThinU | Eigen::ComputeThinV> svd(C_ei);
+                
+                auto U_ei = svd.matrixU();
+                for (unsigned int i = 0; i < 3; ++i)
+                    for (unsigned int j = 0; j < 3; ++j)
+                        V(i, j) = U_ei(i, j);
+                auto V_ei = svd.matrixV();
+                for (unsigned int i = 0; i < 3; ++i)
+                    for (unsigned int j = 0; j < 3; ++j)
+                        W(i, j) = V_ei(j, i);
+
+                if (!mirror_match && (Utils::det3x3(V) * Utils::det3x3(W) < 0.0)) {
+                    for(int i = 0; i < 3; i++)
+                        V(i, 2) = -V(i, 2);
+                }
+                FMatrix<3, 3> U;
+                noalias(U) = prod(V, W);
+                p_coord = prod(p_coord, U);
+
+                noalias(p_coord) -= q_coord;
+                for (auto i = &p_coord(0, 0); i < &p_coord(n_atoms - 1, 2) + 1; ++i)
+                    *i *= *i; // Nice
+                
+                double res = sqrt(std::accumulate(&p_coord(0, 0), &p_coord(n_atoms - 1, 2) + 1, 0.0) / n_atoms);
+                if (res < best_rmsd) {
+                    best_rmsd = res;
+                    noalias(U_best) = U;
+                }
+                if (best_rmsd < cutoff)
+                    break;
+            }
+            auto U_best_np = Utils::ublas_matrix_to_np(U_best);
+            auto q_center_np = Utils::ublas_vector_to_np(q_center);
+            return py::make_tuple(best_rmsd, U_best_np, q_center_np);
         }
 };
 
