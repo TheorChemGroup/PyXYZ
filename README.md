@@ -97,9 +97,41 @@ export LD_LIBRARY_PATH=/my/path/to/pyxyz:$LD_LIBRARY_PATH
 
 ## Documentation
 
-The `Confpool` class provides a set of methods to manipulate and analyze a collection of molecular structures. Here is a documentation of some of its methods:
+The methods of the `pyxyz` class methods are documented in this section following this scheme:
 
-### Include new structures
+`Function name (argument name: argument type, optional argument name = default value) -> return value type`
+
+The `pyxyz` library defines two classes: `Confpool` (usually denoted as `p`) and `MolProxy` (usually denoted as `m`). In all examples, the `Confpool` object is named `p`, and the `MolProxy` object is named `m`.
+
+The `Confpool` class provides a set of methods to manipulate and analyze a collection of molecular structures. `Confpool` object are created in several ways:
+
+```python
+# Confpools are created from scratch, as copies or by inplace=False calls of filter, upper_cutoff, lower_cutoff, sort, rmsd_filter
+p = Confpool()
+p = Confpool(other_pool)
+p = other_pool.rmsd_filter(0.2, inplace=False)['Object']
+```
+
+`MolProxy` objects contain little information and store only references to an individual conformer with a specific index in `Confpool` object. `MolProxy` objects are used in several cases:
+
+```python
+# MolProxies are accessed via __getitem__(int) and __iter__()
+m = p[0]
+for m in p:
+    print(m.descr)
+    if m.v(1, 2, 3) > 90.0:
+        m['Energy'] = 123.0
+    # etc...
+
+# MolProxies are also used in functions filter, count, __setitem__(key name, some function) and __setattr__("descr", some function)
+p.filter(lambda m: m.l(1, 2) > 2.0)
+p["E.Rel"] = lambda m: H2KC * (m["Energy"] - min_ener)
+p.descr = lambda m: "E(rel.)={:3f} kcal/mol".format(m["E.Rel"])
+```
+
+Here is a documentation on methods available for `Confpool` and `MolProxy` classes.
+
+### Confpool - Include new structures
 
 - `include_from_file(filename: str) -> int`
 
@@ -143,7 +175,7 @@ p2.include_from_file("structures2.xyz")
 p1.include_subset(p2, [0, 1]) # Add first two structures from p2 into p1
 ```
 
-### Data manipulation
+### Confpool - Data manipulation
 
 - `sort(keyname: str, ascending=True, inplace=True) -> None or Confpool`
 
@@ -339,7 +371,7 @@ if not molgr.has_edge(1, 2):
 p.generate_isomorphisms()
 ```
 
-### Magic methods
+### Confpool - Magic methods
 
 - `__getitem__(arg: int/str) -> MolProxy/list`
 
@@ -412,7 +444,7 @@ del p[0]
 del p['BondLength']
 ```
 
-### Analyzing geometry using class MolProxy
+### MolProxy - Basic geometry analysis
 
 `MolProxy` is a convenience class that provides methods for accessing geometric data and properties of individual conformers in a `Confpool` object. Here is the documentation for the methods:
 
@@ -476,7 +508,7 @@ rmsd_val, rot_matrix, other_center = mol1.rmsd(mol2, mirror_match=False)
 print(f"The RMSD between mol1 and mol2 (without mirrored match constraint) is {rmsd_val:.3f}")
 ```
 
-### Magic methods
+### MolProxy - Magic methods
 
 - `__getitem__(key: str) -> float`
 
@@ -499,3 +531,144 @@ print(f"The energy of the first conformer is {p[0]["Energy"]}")
 - `__setattr__(attr: str, value: str) -> None`
 
     This method allows the user to set the value of an attribute for a specific conformer within the `Confpool` object using dot notation. There is only one attribute that can be set using this method: `'descr'`. The value must be a string, representing the new description of the conformer. For example, if `m` is a `MolProxy` object, the description of that conformer can be set using `m.descr = "New description"`.
+
+## Build from source
+
+These build instructions may be useful (1) if you want to add a new function to `pyxyz` or found a bug, (2) if you need to build the library for a new Python version or non-standard operating system, (3) if you want to learn how to create Python modules using pybind11/C++.
+
+When uploading to `pyxyz` on pypi, a slightly unusual versioning convention is used: `a.b.c`, where `a` is 1 (for Windows) or 0 (for Linux), `b` is the Python version (37, 38, 39, or 310), and `c` is the version of the library code. For example, `pyxyz` version `1.310.3` is built to work on Windows with Python 3.10 (and the code revision number is 3). When you want to upload a new code revision to pypi, increase the revision number (`c`) in the setup.py file (in the `release_files` and `setup.py` directories):
+
+```python
+version='1.3{ver}.1', # here the version is 1 (the rightmost digit)
+```
+
+The Linux build has been tested with GCC 10.3.1, and the Windows build - with GCC 12.1.0.
+
+### On Linux
+
+Prerequisites: make, cmake, g++, gsl, boost, pkg-config. To build the library on a single computer without the goal of distributing it (for performing a specific task or during development), do the following:
+
+```bash
+git clone --recurse-submodules https://gitlab.com/knvvv/pyxyz.git
+cd pyxyz
+python build_script.py 8 # Eight corresponds to x in Python3.x version (can be 8, 9, or 10)
+cd release
+pip install .
+```
+
+Done!
+
+If the task is to upload the library to PyPI, then conda will also be needed, in which separate environments with different versions of Python must be created:
+
+```bash
+conda create -n py38 python=3.8 -y
+conda activate py38
+pip install numpy twine
+conda deactivate
+# Repeat for Python3.x (x = 7, 9, 10)
+```
+
+Thus, four environments should be created: `py37`, `py38`, `py39`, and `py310`. Then download the source code:
+
+```bash
+git clone --recurse-submodules https://gitlab.com/knvvv/pyxyz.git
+cd pyxyz
+```
+
+Then, for each version of Python, build the library and upload the corresponding version to PyPI:
+
+```bash
+conda activate py38
+python build_script.py 8 # Eight corresponds to x in Python3.x version
+cd release
+python setup.py sdist
+twine upload --repository testpypi dist/* # Enter login and password
+conda deactivate
+```
+
+Repeat the same for the remaining Python versions.
+
+After running twine, you will be given a link like https://test.pypi.org/project/pyxyz/0.310.3/, where you can see the command to download the just built version. Moreover, by analogy with command below you can write a universal command to install regardless of the Python version.
+
+```bash
+pip install -i https://test.pypi.org/simple/ "pyxyz<1.0"
+```
+
+### On Windows
+
+Install MSYS2 from the link provided (click on 32-bit or 64-bit and then download the latest exe-file `msys2-x86_64-???.exe`). After installation, launch the MSYS2 MinGW x64 terminal from the Start menu and install some prerequisites:
+
+```bash
+pacman -Syu
+pacman -S --needed base-devel mingw-w64-x86_64-toolchain
+pacman -S mingw-w64-x86_64-gsl mingw-w64-x86_64-boost mingw-w64-x86_64-cmake mingw-w64-x86_64-pybind11 git
+```
+
+It should be noted that MSYS2 and the libraries just installed are only necessary for building `pyxyz` on Windows, but not required for its usage.
+
+You also need to have Anaconda (or Miniconda) installed. Find the location of the conda.exe file and add the following line to the C:\msys64\home*myusername*.bash_profile file:
+
+```bash
+eval "$('/c/tools/Anaconda3/Scripts/conda.exe' 'shell.bash' 'hook')"
+```
+
+Make sure to check the path to conda.exe!
+As with Linux, there may be two options for building: for your own computer or for uploading to PyPI. The instructions for building on your own computer are:
+
+```bash
+git clone --recurse-submodules https://gitlab.com/knvvv/pyxyz.git
+cd pyxyz
+python winbuild_script.py 8 # Eight corresponds to x in the version Python3.x (could be 8, 9, or 10)
+cd release
+pip install .
+```
+
+Done! Now you can even call `pyxyz` from the Anaconda command line (outside of MSYS2).
+
+As with Linux, if the task is to upload the library to PyPI, separate conda environments will be needed with different Python versions:
+
+```bash
+conda create -n py38 python=3.8 -y
+conda activate py38
+pip install numpy twine
+conda deactivate
+
+Repeat for Python3.x (x = 9, 10)
+conda create -n py39 python=3.9 -y
+conda activate py39
+pip install numpy twine
+conda deactivate
+
+conda create -n py310 python=3.10 -y
+conda activate py310
+pip install numpy twine
+conda deactivate
+```
+
+Thus, three environments should be created: `py38`, `py39`, and `py310`. Then download the source code:
+
+```bash
+git clone --recurse-submodules https://gitlab.com/knvvv/pyxyz.git
+cd pyxyz
+```
+
+Then, for each Python version, build the library and upload the corresponding version to PyPI. The steps for uploading to PyPI should be done not in MSYS2, but in a regular Anaconda command line, because MSYS2 hangs on the password input stage when uploading through twine.
+
+```bash
+conda activate py38
+python winbuild_script.py 8 # Eight corresponds to x in the version Python3.x
+conda deactivate
+
+In a separate Anaconda command line window (not MSYS2):
+conda activate py38
+cd mypath/pyxyz/release
+python setup.py sdist
+twine upload --repository testpypi dist/* # Enter login and password
+conda deactivate
+```
+
+Repeat these steps for Python versions 3.9 and 3.10. The universal link for downloading on Windows is created according to the following principle:
+
+```bash
+pip install -i https://test.pypi.org/simple/ "pyxyz>=1.0"
+```
