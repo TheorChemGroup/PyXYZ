@@ -39,6 +39,8 @@ print(f"Number of conformers after filtering = {p.size}")
 p.save('full_set.xyz')
 ```
 
+For an example of extensive RMSD filtering see the [example notebook](./example_notebook/demo.ipynb).
+
 The library also provides functionality for analyzing geometric features of the conformations.
 
 ## Installation
