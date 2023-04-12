@@ -97,13 +97,13 @@ export LD_LIBRARY_PATH=/my/path/to/pyxyz:$LD_LIBRARY_PATH
 
 ## Documentation
 
-The Confpool class provides a set of methods to manipulate and analyze a collection of molecular structures. Here is a documentation of some of its methods:
+The `Confpool` class provides a set of methods to manipulate and analyze a collection of molecular structures. Here is a documentation of some of its methods:
 
 ### Include new structures
 
 - `include_from_file(filename: str) -> int`
 
-    This method loads structures from an XYZ file into the Confpool object. The XYZ file should contain a set of structures represented as a sequence of atoms, each with its own coordinates and optional descriptors.
+    This method loads conformers from an XYZ file into the `Confpool` object. The XYZ file should contain a set of conformers represented as a sequence of atoms, each with its own coordinates and optional descriptors.
     
 Example usage:
 
@@ -114,7 +114,7 @@ p.include_from_file("structures.xyz") # Load structures from an XYZ file
 
 - `include_from_xyz(xyz: np.ndarray, descr: str) -> None`
 
-    This method adds a new structure to the Confpool object, with the specified coordinates and description.
+    This method adds a new conformer to the `Confpool` object, with the specified coordinates and description.
 
 Example usage:
 
@@ -129,7 +129,7 @@ p.include_from_xyz(xyz, descr) # Add new structure
 
 - `include_subset(other: Confpool, indices: list) -> None`
 
-    This method adds structures from another Confpool object into the current object, given a list of indices of the structures to include.
+    This method adds structures from another `Confpool` object into the current object, given a list of indices of the structures to include.
 
 Example usage:
 
@@ -147,7 +147,7 @@ p1.include_subset(p2, [0, 1]) # Add first two structures from p2 into p1
 
 - `sort(keyname: str, ascending=True, inplace=True) -> None or Confpool`
 
-    This method sorts the ensemble based on the values of the key keyname. If ascending=True, the ensemble is sorted in ascending order, otherwise it is sorted in descending order. If inplace=True, the ensemble is sorted in-place, otherwise a new Confpool object is created and returned.
+    This method sorts the ensemble based on the values of the key `keyname`. If `ascending=True`, the ensemble is sorted in ascending order, otherwise it is sorted in descending order. If `inplace=True`, the ensemble is sorted in-place, otherwise a new `Confpool` object is created and returned.
 
 Example usage:
 
@@ -164,7 +164,7 @@ e2 = p.sort("Energy", ascending=False, inplace=False)
 
 - `filter(f: function, inplace=True) -> int or {"Object": Confpool, "DelCount": int}, f(m: MolProxy) -> bool`
 
-    This method removes the structures from the ensemble for which the function f returns False. If inplace=True, the method modifies the Confpool object, otherwise it returns a new Confpool object with the filtered structures. The method returns the number of deleted structures if inplace=True, otherwise it returns a dictionary with keys "Object" and "DelCount". The value associated with "Object" is the new Confpool object with the filtered structures, and the value associated with "DelCount" is the number of deleted structures.
+    This method removes the structures from the ensemble for which the function `f` returns `False`. If `inplace=True`, the method modifies the `Confpool` object, otherwise it returns a new `Confpool` object with the filtered structures. The method returns the number of deleted structures if `inplace=True`, otherwise it returns a dictionary with keys `'Object'` and `'DelCount'`. The value associated with `'Object'` is the new Confpool object with the filtered structures, and the value associated with `'DelCount'` is the number of deleted structures.
 
 Example usage:
 
@@ -183,29 +183,139 @@ p2 = p.filter(filter_func, inplace=False)
 
 - `rmsd_filter(cutoff: float, mirror_match=True, energy_threshold=0.0, energy_key=None, print_status=False, inplace=True) -> dict`
 
-    This method removes duplicates from the Confpool object based on RMSD with symmetry consideration through isomorphisms. The cutoff parameter is the threshold value of RMSD below which one of the structures will be removed. 
+    This method removes duplicates from the `Confpool` object based on RMSD with symmetry consideration through isomorphisms. The `cutoff` parameter is the threshold value of RMSD below which one of the structures will be removed. 
 
 The following keywords are used:
 
-- mirror_match: Determines whether to constrain the Kabsch algorithm on matrices with a positive determinant. If True, the algorithm is not constrained, resulting in a zero RMSD for mirror images. If False, the algorithm is constrained, resulting in a large RMSD for mirror images.
-- energy_threshold: The threshold value for energy difference above which two structures are considered different, regardless of RMSD.
-- energy_key: The key under which the energy is stored.
-- print_status: Determines whether to print progress to the console.
-- inplace: Determines whether to modify the current object (True) or create a new one (False).
+- `mirror_match`: Determines whether to constrain the Kabsch algorithm on matrices with a positive determinant. If `True`, the algorithm is not constrained, resulting in a zero RMSD for mirror images. If `False`, the algorithm is constrained, resulting in a large RMSD for mirror images.
+- `energy_threshold`: The threshold value for energy difference above which two structures are considered different, regardless of RMSD. The use of `energy_threshold` is one of the ways to accelerate RMSD filtering.
+- `energy_key`: The key under which the energy is stored.
+- `print_status`: Determines whether to print progress to the console.
+- `inplace`: Determines whether to modify the current object (`True`) or create a new one (`False`).
 
 The returned dictionary contains the following keys:
 
-- DelCount: The number of filtered out structures.
-- MinRMSD: The smallest RMSD among all the remaining structure pairs.
-- MinRMSD_pairA: The index of the first structure of the pair.
-- MinRMSD_pairB: The index of the second structure of the pair.
-- TimeElapsed: The time in milliseconds spent on filtering.
-- NRMSDCalcs: The number of RMSD calculations made.
-- NSkipped: The number of RMSD calculations skipped due to the energy threshold.
-Object: The Confpool object if inplace=False, otherwise None.
+- `DelCount`: The number of filtered out structures.
+- `MinRMSD`: The smallest RMSD among all the remaining structure pairs.
+- `MinRMSD_pairA`: The index of the first structure of the pair.
+- `MinRMSD_pairB`: The index of the second structure of the pair.
+- `TimeElapsed`: The time in milliseconds spent on filtering.
+- `NRMSDCalcs`: The number of RMSD calculations made.
+- `NSkipped`: The number of RMSD calculations skipped due to the energy threshold.
+- `Object:` The `Confpool` object if `inplace=False`, otherwise `None`.
 
 Example usage:
 
 ```python
 p.rmsd_filter(0.2, energy_threshold=1.0 * KC2H, energy_key='Energy', print_status=True)
+```
+
+- `upper_cutoff(key: str, cutoff: float, inplace=True) -> int or {"Object": Confpool, "DelCount": int}`
+
+    This method removes from the pool the structures for which the value of the `key` attribute is greater than the maximum value of the `key` attribute in the pool by more than `cutoff`. If `inplace` is `True`, the pool is modified directly and the method returns the number of structures that were removed. If `inplace` is `False`, a new `Confpool` object is returned with the remaining structures, along with the number of structures that were removed as a dictionary.
+
+Example usage:
+
+```python
+p.upper_cutoff("Energy", 2.0 * KC2H, inplace=True)
+```
+
+- `lower_cutoff(key: str, cutoff: float, inplace=True) -> int or {"Object": Confpool, "DelCount": int}`
+
+    This method removes from the pool the structures for which the value of the key attribute is less than the minimum value of the key attribute in the pool by more than `cutoff`. If `inplace` is `True`, the pool is modified directly and the method returns the number of structures that were removed. If `inplace` is `False`, a new `Confpool` object is returned with the remaining structures, along with the number of structures that were removed as a dictionary.
+
+Example usage:
+
+```python
+p_new = p.lower_cutoff("Energy", 1.0, inplace=False)
+```
+
+- `float_from_descr(keyname: str, i: int) -> None`
+
+    This method creates a new key with the name `keyname` in the `Confpool` object, where the value of the key is set to the `i`-th floating-point number of the description of each structure. The floating-point numbers are enumerated from 1.
+
+Example usage:
+
+```python
+# Extracts the number -1.23 from the description "Energy=-1.23"
+p.float_from_descr("Energy", 1)
+```
+
+- `count(f: function) -> int, f(m: MolProxy) -> bool`
+
+    Counts the number of structures in the `Confpool` for which the function `f` returns `True`.
+
+Example usage:
+
+```python
+p = Confpool()
+# add some molecules to p
+
+hbond_condition = lambda m: m.l(25, 10) < 2.0 and m.v(24, 25, 10) > 150.0 and abs(m.z(26, 23, 24, 25)) > 120.0
+hbonds_count = p.count(hbond_condition)
+print("Number of molecules with hydrogen bonds:", hbonds_count)
+```
+
+- `save(filename: str) -> None`
+
+    Saves the structures and their descriptions to the file specified by `filename`. The order of structures in the file corresponds to their sequence in the `Confpool` object.
+
+Example usage:
+
+```python
+p = Confpool()
+# add some conformers to p
+p.save("my_conformers.xyz")
+```
+
+- `as_table() -> dict`
+
+    Generates a dictionary where the keys are the same as the keys in the `Confpool` object. Each key in the dictionary is associated with a list of floating-point numbers - the values of the key for each structure in the `Confpool`.
+
+Example usage:
+
+```python
+p = Confpool()
+# add structures and assign keys "Energy" and "CC_length"
+table = p.as_table()
+print(table)
+# Prints something like "{'Energy': [-1.0, -2.0, -3.0], 'CC_length': [2.2, 1.8, 1.6]}"
+```
+
+- `get_rmsd_matrix(mirror_match=True, print_status=False) -> np.ndarray`
+
+    This method calculates the RMSD matrix for all pairs of structures in `Confpool` object. The resulting matrix is a numpy array with shape `(p.size, p.size)`. The optional arguments are as follows:
+
+- `mirror_match`: Whether to constrain the Kabsch algorithm to matrices with positive determinants. If `True`, the algorithm will not constrain, resulting in a zero RMSD for mirror reflections. If `False`, the algorithm will constrain, resulting in a large RMSD for mirror reflections.
+- `print_status`: Whether to print progress updates to the console.
+
+Example usage:
+
+```python
+my_rmsd_matrix = p.get_rmsd_matrix(mirror_match=True, print_status=False)
+```
+
+- `generate_connectivity(i: int, ignore_elements=[], mult=1.0, sdf_name=None, add_bonds=[], remove_bonds=[]) -> None`
+
+    This method generates the molecular graph based on the `i`-th geometry of the `Confpool` object. Atoms are assumed to be bonded if the distance between them is less than the sum of their covalent radii multiplied by the `mult` factor. All atoms of elements listed in the `ignore_elements` parameter are excluded from the RMSD calculations. The `ignore_elements` parameter can take a list of element symbols such as `'H'` or `'F'`. Additionally, the `'HCarbon'` option can be specified in the `ignore_elements` parameter to exclude only hydrogen atoms bonded only to carbon atoms. 
+    
+    If the `sdf_name` parameter is provided, the coordinates and bonds will be written to an SDF file with that name. The `add_bonds` and `remove_bonds` parameters can be used to add or remove specific bonds, respectively, after the initial connectivity has been generated.
+
+Example usage:
+
+```python
+p.generate_connectivity(0, mult=1.3, ignore_elements=['H'], sdf_name='connectivity_check.sdf')
+# or
+p.generate_connectivity(1, ignore_elements=['HCarbon'], add_bonds=[[1, 2], [3, 4]], sdf_name='connectivity_check.sdf')
+```
+
+- `generate_isomorphisms() -> int`
+
+    This method generates the automorphisms of the molecular graph obtained in the previous call of `generate_connectivity`. It returns the number of identified automorphisms.
+
+Example usage:
+
+```python
+niso = p.generate_isomorphisms()
+print(f"Number of isomorphisms = {niso}")
 ```
