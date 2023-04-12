@@ -319,3 +319,183 @@ Example usage:
 niso = p.generate_isomorphisms()
 print(f"Number of isomorphisms = {niso}")
 ```
+
+- `get_connectivity() -> networkx.Graph`
+
+    Provides access to a molecular graph of bonds between atoms in the `Confpool` object. The graph a `networkx.Graph` object with node attributes `symbol` on each atom. The returned graph is modifiable. This graph is used by `generate_isomorphisms` and becomes accessible only after calling `generate_connectivity`.
+
+Example usage:
+
+```python
+# Generate molecular graph based on interatomic distances in the first conformer
+p.generate_connectivity(0, mult=1.3, ignore_elements=[], sdf_name='connectivity_check.sdf')
+
+# Access the molecular graph
+molgr = p.get_connectivity()
+if not molgr.has_edge(1, 2):
+    molgr.add_edge(1, 2)
+
+# Get automorphisms based on the modified molecular graph
+p.generate_isomorphisms()
+```
+
+### Magic methods
+
+- `__getitem__(arg: int/str) -> MolProxy/list`
+
+    This method allows retrieving data using the square bracket notation, similar to a Python dictionary or list. If an integer is passed as the `arg`, it returns the `MolProxy` object of the molecule with that index. If a string is passed, it returns a list of values associated with the specified key.
+
+Example usage:
+
+```python
+# Retrieve MolProxy object for molecule at index 0
+mol = p[0]
+
+# Retrieve list of values associated with the 'BondLength' key
+bond_lengths = p['BondLength']
+```
+
+- `__setitem__(key: str, value: function) -> None, value(m: MolProxy) -> float`
+
+    This method allows creating or modifying values associated with a given key using the square bracket notation. On the right side of the equal sign, a function is passed that takes a MolProxy object as input and returns a new value for the key. The function can access the old value associated with the key.
+
+Example usage:
+
+```python
+# Compute distance C26-O27
+p['CO_distance'] = lambda m: m.l(26, 27)
+```
+
+- `__getattr__(attr: str) -> int (if attr == 'size') or list of str (if attr == 'atom_symbols')`
+
+    This method allows retrieving attributes using the dot notation. If the attribute is `'size'`, it returns the number of structures in the `Confpool` object. If the attribute is `'atom_symbols'`, it returns a list of atom symbols present in the Confpool.
+
+Example usage:
+
+```python
+# Print the size of the Confpool
+print(f"Containing {p.size} conformers")
+
+# Get the list of atom symbols in the Confpool
+symbols = p.atom_symbols
+```
+
+- `__setattr__(attr: str, value: function) -> None, value(m: MolProxy) -> str`
+
+    This method allows changing attributes using the dot notation. It can be used to set the description of structures. Any other usage of `__setattr__` will raise an error. The value argument should be a function that takes a MolProxy object and returns a string, which will be the new description of the molecule. Inside the value function, it is possible to access the old description of the molecule.
+
+    This method allows modifying an attribute of the `Confpool` object using the dot notation. The only two attributes that can be modified using this method are `'descr'` and `'atom_symbols'`. Any other usage of `__setattr__` will raise an error. If the attribute is `'descr'`, the value passed must be a function that takes a `MolProxy` object as argument and returns a string with the new description. If the attribute is `'atom_symbols'`, the value passed must be a list of strings with the atomic symbols in the correct order for the conformers in the `Confpool`.
+
+Example usage:
+
+```python
+p = Confpool()
+
+# Set the atomic symbols for the conformers in the Confpool
+p.atom_symbols = ["C", "C", "O", "H", "H", "H", "H", "H", "H", "H"]
+
+# After loading some conformers, it's possible to set/update descriptions
+p.descr = lambda m: f"New description based on old description '{m.descr}'"
+```
+
+- `__delitem__(key: int/str) -> None`
+
+    This method allows deleting data using the `'del'` statement and the square bracket notation. If an integer is passed as the argument, it deletes the conformer with that index. If a string is passed, it deletes the key from the `Confpool`.
+
+Example usage:
+
+```python
+# Delete the molecule at index 0
+del p[0]
+
+# Delete the 'BondLength' key from the Confpool
+del p['BondLength']
+```
+
+### Analyzing geometry using class MolProxy
+
+`MolProxy` is a convenience class that provides methods for accessing geometric data and properties of individual conformers in a `Confpool` object. Here is the documentation for the methods:
+
+- `l(a: int, b: int) -> float`
+
+    Calculates the bond length between atoms with indices `a` and `b`. The indexing of atoms starts with 1. The method returns the bond length as a float.
+
+Example usage:
+
+```python
+length = p[0].l(1, 2)
+print(f"The 1-2 bond length in the first conformer is {length:.3f}")
+```
+
+- `v(a: int, b: int, c: int) -> float`
+
+    Calculates the bond angle between three atoms with indices `a`, `b`, and `c`. The indexing of atoms starts with 1. The method returns the bond angle in degrees as a float.
+
+Example usage:
+
+```python
+angle = p[0].v(1, 2, 3)
+print(f"The first conformer has bond angle between atoms 1, 2, and 3 equal to {angle:.2f} degrees")
+```
+
+- `z(a: int, b: int, c: int, d: int) -> float`
+
+    Calculates the dihedral angle between four atoms with indices `a`, `b`, `c`, and `d`. The indexing of atoms starts with 1. The method returns the dihedral angle in degrees as a float.
+
+Example usage:
+
+```python
+dihedral = p[0].z(1, 2, 3, 4)
+print(f"The first conformer has dihedral angle between atoms 1, 2, 3, and 4 equal to {dihedral:.2f} degrees")
+```
+
+- `rmsd(other: MolProxy, mirror_match: bool = True) -> Tuple[float, np.ndarray, np.ndarray]`
+
+    Calculates the RMSD between the structure in the current `MolProxy` and the stucture in the `other` MolProxy object. The method returns a tuple with the following elements:
+
+- `rmsd`: the RMSD value between the two structures as a float.
+- `rotation_matrix`: as a 3x3 numpy array of floats, the rotation matrix for transforming the current structure for the optimal overlap with the `other` structure.
+- `other_center`: the centroid of the `other` structure, as a 3-element numpy array of floats.
+
+    The `rmsd` method accepts one optional argument:
+
+- `mirror_match`: a boolean flag determining whether to constrain the Kabsch algorithm on matrices with a positive determinant. If `True`, the algorithm is not constrained, resulting in a zero RMSD for mirror refletions. If `False`, the algorithm is constrained, resulting in a large RMSD for mirror refletions. By default, this argument is set to `True`.
+
+Example usage:
+
+```python
+mol1 = p[0]
+mol2 = p[1]
+
+# Calculate the RMSD between the two structures
+rmsd_val, rot_matrix, other_center = mol1.rmsd(mol2)
+print(f"The RMSD between mol1 and mol2 is {rmsd_val:.3f}")
+
+# Calculate the RMSD between the two structures without mirrored match constraint
+rmsd_val, rot_matrix, other_center = mol1.rmsd(mol2, mirror_match=False)
+print(f"The RMSD between mol1 and mol2 (without mirrored match constraint) is {rmsd_val:.3f}")
+```
+
+### Magic methods
+
+- `__getitem__(key: str) -> float`
+
+    This method allows the user to retrieve the value of a `key` for a specific conformer within the `Confpool` object. The `key` must be a string. If the `key` does not exist, an exception will be thrown. For example, if `m` is a `MolProxy` object and the key 'Energy' exists in the `Confpool`, the value of that key can be retrieved using `m['Energy']`.
+
+Example usage:
+
+```python
+print(f"The energy of the first conformer is {p[0]["Energy"]}")
+```
+
+- `__setitem__(key: str, value: float) -> None`
+
+    This method allows the user to set the value of a key for a specific conformer within the `Confpool` object. The `key` must be a string and the `value` must be a float. If the `key` does not exist, it will be created and set to zero for all other conformers in the `Confpool` object. For example, if `m` is a MolProxy object and the key `'Energy'` exists for that conformer, the value of that key can be set by using `m["Energy"] = -1.0`.
+
+- `__getattr__(attr: str) -> np.ndarray (if attr == "xyz") or str (if attr == "descr") or int (if attr == "idx")`
+
+    This method allows the user to retrieve the value of an attribute for a specific conformer within the `Confpool` object using dot notation. There are three possible attributes that can be retrieved: `'xyz'`, `'descr'`, or `'idx'`. If `attr` is equal to `'xyz'`, a numpy array containing the `x`, `y`, and `z` coordinates of the atoms in the conformer is returned. If `attr` is equal to `'descr'`, the description of the conformer is returned as a string. If `attr` is equal to `'idx'`, the index of the conformer in the `Confpool` object is returned as an integer. For example, if `m` is a MolProxy object, the description of that conformer can be retrieved using `m.descr`.
+
+- `__setattr__(attr: str, value: str) -> None`
+
+    This method allows the user to set the value of an attribute for a specific conformer within the `Confpool` object using dot notation. There is only one attribute that can be set using this method: `'descr'`. The value must be a string, representing the new description of the conformer. For example, if `m` is a `MolProxy` object, the description of that conformer can be set using `m.descr = "New description"`.
