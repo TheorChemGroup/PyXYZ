@@ -99,7 +99,7 @@ export LD_LIBRARY_PATH=/my/path/to/pyxyz:$LD_LIBRARY_PATH
 
 The methods of the `pyxyz` class methods are documented in this section following this scheme:
 
-`Function name (argument name: argument type, optional argument name = default value) -> return value type`
+`method_name (argument_name: argument_type, kw_argument_name = default_value) -> return_value_type`
 
 The `pyxyz` library defines two classes: `Confpool` (usually denoted as `p`) and `MolProxy` (usually denoted as `m`). In all examples, the `Confpool` object is named `p`, and the `MolProxy` object is named `m`.
 
