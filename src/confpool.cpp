@@ -10,7 +10,7 @@
 #include <chrono>
 #include <limits>
 
-#ifdef ISUCK
+#ifdef WINDOWS_BUILD
     #include <windows.h>
     #include <stdio.h>
     #include <wchar.h>
@@ -238,7 +238,7 @@ void Confpool::save(const py::str& py_filename) const {
     }
 
     auto joined = boost::algorithm::join(reslines, "\n");
-    #ifdef ISUCK
+    #ifdef WINDOWS_BUILD
         std::ofstream out(Utils::ConvertFromUtf16ToUtf8(py_filename.cast<std::wstring>())); //filename.c_str(), std::ios::in | std::ios::binary
     #else
         std::ofstream out(py_filename.cast<std::string>());

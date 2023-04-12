@@ -37,7 +37,7 @@ namespace Utils {
     }
 
     std::vector<std::string> readlines(const py::str& filename);
-    #ifdef ISUCK
+    #ifdef WINDOWS_BUILD
         std::string ConvertFromUtf16ToUtf8(const std::wstring& wstr);
     #endif
 

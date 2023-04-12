@@ -3,7 +3,7 @@
 #include <math.h>
 #include <numeric>
 
-#ifdef ISUCK
+#ifdef WINDOWS_BUILD
     #include <windows.h>
     #include <stdio.h>
     #include <wchar.h>
@@ -30,7 +30,7 @@ namespace py = pybind11;
 
 
 namespace Utils {
-    #ifdef ISUCK
+    #ifdef WINDOWS_BUILD
         std::string ConvertFromUtf16ToUtf8(const std::wstring& wstr) {
             std::string convertedString;
             int requiredSize = WideCharToMultiByte(CP_ACP, 0, wstr.c_str(), -1, 0, 0, 0, 0);
@@ -44,7 +44,7 @@ namespace Utils {
     #endif
     
     std::vector<std::string> readlines(const py::str& filename) {
-        #ifdef ISUCK
+        #ifdef WINDOWS_BUILD
             std::ifstream infile(ConvertFromUtf16ToUtf8(filename.cast<std::wstring>())); // filename.cast<std::wstring>().c_str(), std::ios::in | std::ios::binary
         #else
             std::ifstream infile(filename.cast<std::string>());

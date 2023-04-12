@@ -23,7 +23,7 @@ if (WIN32)
     # force all boost libraries to dynamic link (we already disabled
     # autolinking, so I don't know why we need this, but we do!)
     add_definitions( -DBOOST_ALL_DYN_LINK )
-    add_definitions( -DISUCK=1)
+    add_definitions( -DWINDOWS_BUILD=1)
 endif()
 
 find_package (Eigen3 REQUIRED NO_MODULE)
