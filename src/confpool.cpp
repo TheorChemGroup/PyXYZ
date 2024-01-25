@@ -21,10 +21,10 @@
 #include <boost/filesystem.hpp>
 #include <boost/algorithm/string.hpp>
 
-#include "confpool.h"
-#include "molproxy.h"
-#include "rmsd.h"
-#include "utils.h"
+#include <pyxyz/confpool.h>
+#include <pyxyz/molproxy.h>
+#include <pyxyz/rmsd.h>
+#include <pyxyz/utils.h>
 
 #include <boost/type_index.hpp>
 

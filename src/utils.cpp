@@ -19,7 +19,7 @@
 
 #include <Eigen/Dense>
 #include <gsl/gsl_cblas.h>
-#include "utils.h"
+#include <pyxyz/utils.h>
 #include <fmt/xchar.h>
 
 # define DOUBLE_THRESHOLD 0.9999999999

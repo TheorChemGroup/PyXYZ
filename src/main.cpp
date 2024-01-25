@@ -2,10 +2,10 @@
 #include <pybind11/stl.h>
 #include <iostream>
 
-#include "confpool.h"
-#include "molproxy.h"
+#include <pyxyz/confpool.h>
+#include <pyxyz/molproxy.h>
 
-PYBIND11_MODULE(confpool, m) {
+PYBIND11_MODULE(pyxyz_base, m) {
     py::class_<MolProxy>(m, "MolProxy")
         .def("__getitem__", &MolProxy::__getitem__)
         .def("__setitem__", &MolProxy::__setitem__)

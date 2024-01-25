@@ -1,5 +1,5 @@
-#include "molproxy.h"
-#include "confpool.h"
+#include <pyxyz/molproxy.h>
+#include <pyxyz/confpool.h>
 
 #include "fmt/core.h"
 #include "fmt/args.h"

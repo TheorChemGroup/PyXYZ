@@ -7,4 +7,3 @@ _generate/
 *.egg-info
 *env*
 tests/*.xyz
-release/*

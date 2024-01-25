@@ -1,35 +1,29 @@
 cmake_minimum_required(VERSION 3.4...3.18)
-project(confpool)
 
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-set (Boost_USE_STATIC_LIBS OFF CACHE BOOL "use static libraries from Boost")
-# set(Boost_USE_STATIC_LIBS ON)  
-# set(Boost_USE_STATIC_RUNTIME ON) 
+project(
+  PyxyzBase
+  VERSION 0.1
+  DESCRIPTION "C++ backend of PyXYZ - A Python Library for Molecular Geometry Manipulation"
+  LANGUAGES CXX)
 
-add_subdirectory(pybind11)
-add_subdirectory(fmt)
-add_subdirectory(eigen)
-
-link_directories(fmt/build)
-include_directories(fmt/include)
-include_directories(eigen/Eigen)
-# add_compile_options("-W" "-Wall" "-O3" "-pedantic")
-
-
-if (WIN32)
-    # disable autolinking in boost
-    add_definitions( -DBOOST_ALL_NO_LIB )
-
-    # force all boost libraries to dynamic link (we already disabled
-    # autolinking, so I don't know why we need this, but we do!)
-    add_definitions( -DBOOST_ALL_DYN_LINK )
-    add_definitions( -DWINDOWS_BUILD=1)
+if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set(Boost_USE_STATIC_LIBS OFF CACHE BOOL "use static libraries from Boost")
 endif()
 
-find_package (Eigen3 REQUIRED NO_MODULE)
-find_package(Boost COMPONENTS system filesystem REQUIRED) #regex
+find_package(pybind11 REQUIRED)
+find_package(fmt REQUIRED)
+find_package(Eigen3 REQUIRED NO_MODULE)
+find_package(Boost COMPONENTS system filesystem REQUIRED)
 find_package(GSL REQUIRED)
-pybind11_add_module(confpool src/main.cpp src/confpool.cpp src/utils.cpp src/molproxy.cpp)
-target_compile_options(confpool PRIVATE -pedantic -O3 -D NDEBUG -DBOOST_UBLAS_NDEBUG)
-target_link_options(confpool PRIVATE -pedantic -O3 -D NDEBUG -DBOOST_UBLAS_NDEBUG)
-target_link_libraries(confpool PRIVATE fmt::fmt Eigen3::Eigen GSL::gslcblas) # ${Boost_LIBRARIES}
+
+# The compiled library code is here
+add_subdirectory(modules)
+
+# The compiled library code is here
+add_subdirectory(src)
+
+if((CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR MODERN_CMAKE_BUILD_TESTING)
+   AND BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
