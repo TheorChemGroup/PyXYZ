@@ -1,1 +1,0 @@
-from .moltopology import generate_connectivity, generate_isomorphisms
