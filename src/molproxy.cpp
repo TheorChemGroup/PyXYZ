@@ -1,10 +1,6 @@
-#include <pyxyz/molproxy.h>
 #include <pyxyz/confpool.h>
+#include <pyxyz/molproxy.h>
 
-#include "fmt/core.h"
-#include "fmt/args.h"
-
-namespace py = pybind11;
 
 MolProxy::MolProxy(Confpool* base, const int& idx) :
     base_(base), idx_(idx)
@@ -27,13 +23,13 @@ void MolProxy::__setitem__(const py::object& key, const py::object& value) {
     base_->key_access(keyname)[idx_] = value.cast<double>();
 }
 
-py::float_ MolProxy::l(const py::int_& a, const py::int_& b)
+py::float_ MolProxy::l(const int a, const int b)
 { return base_->coord_access(idx_).get_distance(a - 1, b - 1); }
 
-py::float_ MolProxy::v(const py::int_& a, const py::int_& b, const py::int_& c)
+py::float_ MolProxy::v(const int a, const int b, const int c)
 { return base_->coord_access(idx_).get_vangle(a - 1, b - 1, c - 1); }
 
-py::float_ MolProxy::z(const py::int_& a, const py::int_& b, const py::int_& c, const py::int_& d)
+py::float_ MolProxy::z(const int a, const int b, const int c, const int d)
 { return base_->coord_access(idx_).get_dihedral(a - 1, b - 1, c - 1, d - 1); }
 
 py::tuple MolProxy::rmsd(const MolProxy& other, const py::kwargs& kwargs) {
@@ -91,3 +87,4 @@ void MolProxy::__setattr__(const py::str& py_attr, const py::object& value) {
     }
 }
 
+py::object MolProxy::get_connectivity() { return base_->get_connectivity(); }

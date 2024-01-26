@@ -1,45 +1,25 @@
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-#include <pybind11/numpy.h>
-
-#include <iostream>
-#include <vector>
-#include <math.h>
-#include <numeric>
-#include <fstream>
 #include <chrono>
 #include <limits>
 
-#ifdef WINDOWS_BUILD
+#ifdef WIN_PLATFORM
     #include <windows.h>
     #include <stdio.h>
     #include <wchar.h>
     #include <string.h>
 #endif
 
-#include <boost/lexical_cast.hpp>
-#include <boost/filesystem.hpp>
-#include <boost/algorithm/string.hpp>
-
 #include <pyxyz/confpool.h>
 #include <pyxyz/molproxy.h>
-#include <pyxyz/rmsd.h>
-#include <pyxyz/utils.h>
-
-#include <boost/type_index.hpp>
-
-namespace py = pybind11;
 
 
-py::int_ Confpool::include_from_file(const py::str& py_filename) {
-    return include(py_filename);
+py::int_ Confpool::include_from_file(py::str py_filename) {
+    int res = include(py_filename.cast<std::string>());
+    return res;
 }
 
-int Confpool::include(const py::str& filename) {
-    auto mylines = Utils::readlines(filename);
-    const auto filename_str = filename.cast<std::string>();
-    // for (int i = 0; i < mylines.size(); ++i)
-        // fmt::print("{} -- {}\n", i, mylines[i]);
+int Confpool::include(const std::string filename) {
+    auto mylines = PyxyzUtils::readlines_rofl(filename);
+    const auto filename_str = filename;
     int cline = 0;
     int added_count = 0;
     while (cline < mylines.size()) {
@@ -222,7 +202,82 @@ py::object Confpool::lower_cutoff(const py::str& py_keyname, const py::float_& p
     return py::cast(del_count);
 }
 
-void Confpool::save(const py::str& py_filename) const {
+bool Confpool::charges_are_non_trivial() const {
+    assertm(charges_container.size() > 0, "Empty charge list while saving as SDF");
+    bool result = false;
+    for (const auto cur_charge : charges_container)
+        if (cur_charge != 0) {
+            result = true;
+            break;
+        }
+    return result;
+}
+
+void Confpool::save_sdf(const py::str& py_filename, std::string molname) {
+    full_check();
+
+    std::vector<std::string> reslines, header_part, bonding_part;
+
+    header_part.push_back(molname); // TODO Include 
+    header_part.push_back("                    3D");
+
+    const auto rmsd_graph_num_nodes = py::handle(rmsd_graph.attr("number_of_nodes"))().cast<int>();
+    const auto rmsd_graph_num_edges = py::handle(rmsd_graph.attr("number_of_edges"))().cast<int>();
+    assertm(rmsd_graph_num_nodes == natoms, fmt::format(
+            "Molecular topology graph does not represent the entire molecule. NNodes={}, NAtoms={}",
+            rmsd_graph_num_nodes, natoms
+    ));
+    const std::string numatoms_line = fmt::format("{:3}{:3}  0  0  0  0  0  0  0  0999 V2000", natoms, rmsd_graph_num_edges);
+
+    for (const auto& py_edge : rmsd_graph.attr("edges")()) {
+        auto edge = py::handle(py_edge).cast<std::pair<int, int>>();
+        auto bondtype = rmsd_graph.attr("__getitem__")(edge.first).attr("__getitem__")(edge.second).attr("__getitem__")("type").cast<int>();
+        bonding_part.push_back(fmt::format("{:3}{:3}{:3}  0  0  0", edge.first + 1, edge.second + 1, bondtype));
+    }
+    if (this->charges_are_non_trivial()) {
+        std::map<int, int> nontrivial_charge_mapping;
+        for (int atom_idx = 0; atom_idx < charges_container.size(); ++atom_idx) {
+            const auto cur_charge = charges_container.at(atom_idx);
+            if (cur_charge != 0)
+                nontrivial_charge_mapping[atom_idx + 1] = cur_charge;
+        }
+        std::string charges_str = "";
+        for (const auto [ cur_idx, atom_charge ] : nontrivial_charge_mapping)
+            charges_str += fmt::format("{:4}{:4}", cur_idx, atom_charge);
+        bonding_part.push_back(fmt::format("M  CHG{:3}{}", nontrivial_charge_mapping.size(), charges_str));
+    }
+    bonding_part.push_back("M  END");
+    bonding_part.push_back("");
+
+    for(auto i = 0; i < coord_.size(); ++i) {
+        reslines.insert(reslines.end(), header_part.cbegin(), header_part.cend());
+        reslines.push_back(descr_[i]);
+        reslines.push_back(numatoms_line);
+
+        for(auto j = 0; j < natoms; ++j) {
+            const auto* coords = coord_[i].get_atom_raw(j);
+            reslines.push_back(fmt::format(
+                "{:10.4f}{:10.4f}{:10.4f}{:>3}  0  0  0  0  0  0  0  0  0  0  0  0", coords[0], coords[1], coords[2], sym_[j]
+            ));
+        }
+
+        reslines.insert(reslines.end(), bonding_part.cbegin(), bonding_part.cend());
+        
+        // if (i < coord_.size() - 1)
+        reslines.push_back("$$$$");
+    }
+
+    auto joined = boost::algorithm::join(reslines, "\n");
+    #ifdef WIN_PLATFORM
+        std::ofstream out(PyxyzUtils::ConvertFromUtf16ToUtf8(py_filename.cast<std::wstring>()));
+    #else
+        std::ofstream out(py_filename.cast<std::string>());
+    #endif
+    out << joined << "\n";
+    out.close();
+}
+
+void Confpool::save_xyz(const py::str& py_filename) const {
     full_check();
 
     auto natoms_str = boost::lexical_cast<std::string>(natoms);
@@ -238,8 +293,8 @@ void Confpool::save(const py::str& py_filename) const {
     }
 
     auto joined = boost::algorithm::join(reslines, "\n");
-    #ifdef WINDOWS_BUILD
-        std::ofstream out(Utils::ConvertFromUtf16ToUtf8(py_filename.cast<std::wstring>())); //filename.c_str(), std::ios::in | std::ios::binary
+    #ifdef WIN_PLATFORM
+        std::ofstream out(PyxyzUtils::ConvertFromUtf16ToUtf8(py_filename.cast<std::wstring>())); //filename.c_str(), std::ios::in | std::ios::binary
     #else
         std::ofstream out(py_filename.cast<std::string>());
     #endif
@@ -287,12 +342,12 @@ py::object Confpool::sort(const py::str& py_keyname, const py::bool_& py_ascend,
     bool ascend = py_ascend.cast<bool>();
 
     const auto keyname = py_keyname.cast<std::string>();
-    auto p = Utils::sort_permutation(keys_[keyname], ascend);
+    auto p = PyxyzUtils::sort_permutation(keys_[keyname], ascend);
 
-    Utils::apply_permutation_in_place(descr_, p);
-    Utils::apply_permutation_in_place(coord_, p);
+    PyxyzUtils::apply_permutation_in_place(descr_, p);
+    PyxyzUtils::apply_permutation_in_place(coord_, p);
     for(auto& pair : keys_) // pair = key, std::vector<double>
-        Utils::apply_permutation_in_place(pair.second, p);
+        PyxyzUtils::apply_permutation_in_place(pair.second, p);
     return py::none();
 }
 
@@ -343,8 +398,6 @@ py::dict Confpool::rmsd_filter(const py::float_& py_rmsd_cutoff, const py::kwarg
                                 rmsd_matrix.shape(0), rmsd_matrix.shape(1), coord_.size()));
         }
         rmsd_matrix_raw = static_cast<double *>(rmsd_buffer.ptr);
-        // using boost::typeindex::type_id_with_cvr;
-        // py_print("The type of param is " + type_id_with_cvr<decltype(rmsd_matrix)>().pretty_name());
     }
     
     using namespace std::chrono;
@@ -518,6 +571,10 @@ void Confpool::generate_connectivity(const int& index, const py::kwargs& kwargs)
     rmsd_graph = mt_module.attr("generate_connectivity")(this, index, kwargs).cast<py::object>();
 }
 
+void Confpool::generate_connectivity_from_graph(py::object molgr, const py::kwargs& kwargs) {
+    rmsd_graph = mt_module.attr("generate_connectivity_from_graph")(this, molgr, kwargs).cast<py::object>();
+}
+
 py::int_ Confpool::generate_isomorphisms() {
     isomorphisms = mt_module.attr("generate_isomorphisms")(rmsd_graph).cast<isomorphism_container_t>();
     simple_reorder = py::list(rmsd_graph.attr("nodes")()).cast<single_isomorphism_t>();
@@ -542,6 +599,11 @@ py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
         print_status = kwargs["print_status"].cast<bool>();
     }
 
+    bool print_stats = false;
+    if (kwargs.attr("__contains__")("print_stats").cast<bool>()) {
+        print_stats = kwargs["print_stats"].cast<bool>();
+    }
+
     RmsdCalculator<isomorphism_container_t> rmsd(isomorphisms, simple_reorder, -1.0, mirror_match);
     int rmsd_calc_count = 0;
     int start_size = coord_.size(),
@@ -563,7 +625,8 @@ py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
     }
     auto stop_time = high_resolution_clock::now();
     duration<double, std::milli> fp_ms = stop_time - start_time;
-    py_print(fmt::format("RMSD matrix statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms", fp_ms.count(), fp_ms.count() / rmsd_calc_count));
+    if (print_stats)
+        py_print(fmt::format("RMSD matrix statistics:\nTime elapsed = {} ms\nPer RMSD calc = {} ms", fp_ms.count(), fp_ms.count() / rmsd_calc_count));
     
     py::capsule free_when_done(coord_array, [](void *f) {
         double *foo = reinterpret_cast<double *>(f);
@@ -577,7 +640,7 @@ py::array_t<double> Confpool::get_rmsd_matrix(const py::kwargs& kwargs) {
         free_when_done);
 }
 
-void Confpool::include_from_xyz(const py::array_t<double>& xyz, const py::str& descr) {
+void Confpool::include_from_xyz_py(const py::array_t<double>& xyz, const py::str& descr) {
     py::buffer_info input_buf = xyz.request();
     if (input_buf.ndim != 2)
         throw std::runtime_error("numpy.ndarray dims must be 2!");
@@ -605,6 +668,71 @@ void Confpool::include_from_xyz(const py::array_t<double>& xyz, const py::str& d
     resize();
 }
 
+void Confpool::set_atom_symbols(const symbol_container_t& symbols) {
+    if (natoms == 0)
+        natoms = symbols.size();
+    else
+        assertm(natoms == symbols.size(), "Mismatch between natoms and symbols.size()");
+    sym_ = symbols;
+}
+
+void Confpool::include_from_xyz(const coord_container_t& xyz, const std::string& descr) {
+    const auto& raw_boost_matrix = xyz.to_boost_format();
+    if (natoms == 0) { // TODO !!! SKIP THESE CHECKS !!!
+        natoms = raw_boost_matrix.size1();
+        sym_ = symbol_container_t(natoms);
+        py_print(fmt::format("The object is initialized with {} atoms and empty element symbols.", natoms));
+    }
+
+    if ((raw_boost_matrix.size1() != natoms) || (raw_boost_matrix.size2() != 3))
+        throw std::runtime_error(fmt::format("Expected dimensions ({}, {}). Got ({}, {})", natoms, 3, raw_boost_matrix.size1(), raw_boost_matrix.size2()));
+
+    full_check();
+    coord_.push_back(xyz);
+    PyxyzUtils::make_centered(coord_[coord_.size() - 1].to_boost_format());
+    descr_.push_back(descr);
+    resize();
+}
+
+void Confpool::add_rmsd_settings(const RmsdSettings rmsd_settings) {
+    if (isomorphisms.size() == 0)
+        throw std::runtime_error("No isomorphisms were generated yet. Run generate_connectivity and generate_isomorphisms");
+    rmsd_calculator = rmsd_calculator_t(isomorphisms, simple_reorder, rmsd_settings.rmsd_cutoff, rmsd_settings.mirror_match);
+}
+
+bool Confpool::include_from_xyz_with_rmsdcheck(const coord_container_t& xyz, const std::string& descr) {
+    const auto& raw_boost_matrix = xyz.to_boost_format();
+    if (natoms == 0) {
+        natoms = raw_boost_matrix.size1();
+        sym_ = symbol_container_t(natoms);
+        py_print(fmt::format("The object is initialized with {} atoms and empty element symbols.", natoms));
+    }
+
+    if ((raw_boost_matrix.size1() != natoms) || (raw_boost_matrix.size2() != 3))
+        throw std::runtime_error(fmt::format("Expected dimensions ({}, {}). Got ({}, {})", natoms, 3, raw_boost_matrix.size1(), raw_boost_matrix.size2()));
+
+    if (isomorphisms.size() == 0)
+        throw std::runtime_error("No isomorphisms were generated yet. Run generate_connectivity and generate_isomorphisms");
+    
+    if (rmsd_calculator.get_natoms() == -1)
+        throw std::runtime_error("Settings for confsearch were not provided.");
+
+    for (int i = 0; i < coord_.size(); i++) {
+        auto& curgeom = coord_[i].to_boost_format();
+
+        double rmsd_value = rmsd_calculator.calc(curgeom, raw_boost_matrix);
+        if (rmsd_value < rmsd_calculator.get_cutoff())
+            return false;
+    }
+
+    full_check();
+    coord_.push_back(xyz);
+    PyxyzUtils::make_centered(coord_[coord_.size() - 1].to_boost_format());
+    descr_.push_back(descr);
+    resize();
+    return true;
+}
+
 void Confpool::include_subset(Confpool& other, const py::list& py_idxs) {
     full_check();
     auto idxs = py_idxs.cast<std::vector<int>>();
@@ -630,10 +758,10 @@ void Confpool::include_subset(Confpool& other, const py::list& py_idxs) {
 void Confpool::float_from_descr(const py::str& keyname, const py::int_& py_idx) {
     full_check();
     prepare_key(keyname);
-    if (py_idx <= 0)
-        throw std::runtime_error(fmt::format("Index must be 1 or greater. {} was given.", py_idx.cast<int>()));
-
     auto idx = py_idx.cast<int>() - 1;
+    if (idx + 1 < 0)
+        throw std::runtime_error(fmt::format("Index must be 1 or greater. {} was given.", idx + 1));
+
     std::string float_regex = R"###([-+]?(?:\d*\.\d+|\d+))###";
     std::string int_regex = R"(^\d+$)";
     for(int i = 0; i < coord_.size(); ++i) {
@@ -674,6 +802,7 @@ Confpool& Confpool::__iter__() {
 }
 
 MolProxy Confpool::__next__() {
+    // TODO: Bad practice. Nested iteration is broken.
     if (iteration_idx < coord_.size()) {
         auto& res = proxies_[iteration_idx];
         iteration_idx++;

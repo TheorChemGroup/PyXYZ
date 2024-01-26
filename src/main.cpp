@@ -42,7 +42,7 @@ PYBIND11_MODULE(pyxyz_base, m) {
         .def("rmsd_filter", &Confpool::rmsd_filter)
         .def("get_rmsd_matrix", &Confpool::get_rmsd_matrix)
         .def("get_connectivity", &Confpool::get_connectivity)
-        .def("save", &Confpool::save)
+        .def("save_xyz", &Confpool::save_xyz)
         .def("as_table", &Confpool::as_table)
         ;
 }

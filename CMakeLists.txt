@@ -16,14 +16,13 @@ find_package(fmt REQUIRED)
 find_package(Eigen3 REQUIRED NO_MODULE)
 find_package(Boost COMPONENTS system filesystem REQUIRED)
 find_package(GSL REQUIRED)
+find_package(nlohmann_json  REQUIRED)
 
-# The compiled library code is here
-add_subdirectory(modules)
+add_subdirectory(deps)
 
-# The compiled library code is here
 add_subdirectory(src)
 
-if((CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR MODERN_CMAKE_BUILD_TESTING)
+if((CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME OR PYXYZ_BUILD_TESTING)
    AND BUILD_TESTING)
   add_subdirectory(tests)
 endif()

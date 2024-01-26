@@ -1,131 +1,51 @@
-#ifndef UTILS_H
-#define UTILS_H
+#ifndef PYXYZ_UTILS_H
+#define PYXYZ_UTILS_H
 
-#include <iostream>
-#include <fstream>
-#include <math.h>
-#include <numeric>
-
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-#include <pybind11/numpy.h>
-
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/matrix_proxy.hpp>
-
-#include <Eigen/Dense>
-#include <gsl/gsl_cblas.h>
-#include "fmt/core.h"
-#include "fmt/args.h"
+#include <pyxyz/lol_utils.h>
 
 # define DOUBLE_THRESHOLD 0.9999999999
-// #include <boost/type_index.hpp>
-// using boost::typeindex::type_id_with_cvr;
 
-namespace py = pybind11;
 
 using BoostRow = boost::numeric::ublas::matrix_row<boost::numeric::ublas::matrix<double>>;
 
-namespace Utils {
-    const double H2KC = 627.509474063;
-    const double DEG2RAD = 0.0174532925199432957692;
-    const double RAD2DEG = 1 / DEG2RAD;
-
+namespace PyxyzUtils {
     template <typename C, typename P> 
     void erase_remove_if(C& c, P predicate) {
         c.erase(std::remove_if(c.begin(), c.end(), predicate), c.end());
     }
 
-    std::vector<std::string> readlines(const py::str& filename);
-    #ifdef WINDOWS_BUILD
+    struct InvalidChar {
+        bool operator()(char c) const {
+            return !isprint(static_cast<unsigned char>(c));
+        }
+    };
+
+    template <class S>
+    std::vector<std::string> readlines_rofl(S filename) {
+        #ifdef WIN_PLATFORM
+            std::ifstream infile(ConvertFromUtf16ToUtf8(py::handle(filename).cast<std::wstring>())); // py::handle(filename).cast<std::wstring>().c_str(), std::ios::in | std::ios::binary
+        #else
+            std::ifstream infile(filename);
+        #endif
+        std::string str;
+        std::vector<std::string> reslines;
+
+        if(!infile.is_open())
+            throw std::runtime_error("File not found " + filename);
+
+        while (std::getline(infile, str))
+        {
+            // if(str.size() > 0) {
+			erase_remove_if(str, InvalidChar());
+			reslines.push_back(str);
+            // }
+        }
+        return reslines;
+    }
+
+    #ifdef WIN_PLATFORM
         std::string ConvertFromUtf16ToUtf8(const std::wstring& wstr);
     #endif
-
-    template<class T> double get_distance(const T&, const T&) noexcept;
-    inline double get_distance_raw(const double* a_xyz, const double* b_xyz) noexcept {
-        double res[3];
-        cblas_dcopy(3, a_xyz, 1, &res[0], 1);
-        cblas_daxpy(3, -1.0, b_xyz, 1, &res[0], 1);
-        return cblas_dnrm2(3, &res[0], 1);
-    }
-
-    template<> 
-    inline double get_distance<std::vector<double>>(const std::vector<double>& a_xyz, const std::vector<double>& b_xyz) noexcept {
-        return get_distance_raw(&a_xyz[0], &b_xyz[0]);
-    }
-    
-    template<> 
-    inline double get_distance<BoostRow>(const BoostRow& a_xyz, const BoostRow& b_xyz) noexcept {
-        return boost::numeric::ublas::norm_2(a_xyz - b_xyz);
-    }
-
-    template<class T> inline double get_vangle(const T&, const T&, const T&) noexcept;
-    inline double get_vangle_raw(const double* a_xyz, const double* b_xyz, const double* c_xyz) noexcept {
-        double dirA[3];
-        double dirC[3];
-        cblas_dcopy(3, a_xyz, 1, &dirA[0], 1);
-        cblas_dcopy(3, c_xyz, 1, &dirC[0], 1);
-        cblas_daxpy(3, -1.0, b_xyz, 1, &dirA[0], 1);
-        cblas_daxpy(3, -1.0, b_xyz, 1, &dirC[0], 1);
-        
-        double normA = cblas_dnrm2(3, &dirA[0], 1);
-        double normC = cblas_dnrm2(3, &dirC[0], 1);
-        cblas_dscal(3, 1 / normA, &dirA[0], 1);
-        cblas_dscal(3, 1 / normC, &dirC[0], 1);
-        return acos(cblas_ddot(3, &dirA[0], 1, &dirC[0], 1)) * RAD2DEG;
-    }
-
-    template<>
-    inline double get_vangle<std::vector<double>>(const std::vector<double>& a_xyz, const std::vector<double>& b_xyz, const std::vector<double>& c_xyz) noexcept {
-        return get_vangle_raw(&a_xyz[0], &b_xyz[0], &c_xyz[0]);
-    }
-
-    // template<>
-    // inline double get_vangle<BoostRow>(const BoostRow& a_xyz, const BoostRow& b_xyz, const BoostRow& c_xyz) noexcept {
-    //     return 0.0;
-    // }
-
-    template<class T> inline double get_dihedral(const T&, const T&, const T&, const T&) noexcept;
-    inline double get_dihedral_raw(const double* a_xyz, const double* b_xyz, const double* c_xyz, const double* d_xyz) noexcept {
-        using Eigen::Vector3d;
-        using Eigen::Matrix3d;
-        Eigen::Map<const Eigen::Vector3d> r_a(a_xyz);
-        Eigen::Map<const Eigen::Vector3d> r_b(b_xyz);
-        Eigen::Map<const Eigen::Vector3d> r_c(c_xyz);
-        Eigen::Map<const Eigen::Vector3d> r_d(d_xyz);
-
-        Vector3d fr1_side = r_a - r_b;
-        Vector3d fr1_mid = r_c - r_b;
-        Vector3d fr2_mid = -fr1_mid;
-        Vector3d fr2_side = r_d - r_c;
-        fr1_side -= (fr1_side.dot(fr1_mid) / fr1_mid.squaredNorm()) * fr1_mid;
-        fr2_side -= (fr2_side.dot(fr2_mid) / fr2_mid.squaredNorm()) * fr2_mid;
-        fr1_side.normalize();
-        fr2_side.normalize();
-
-        auto dotprod = fr1_side.dot(fr2_side);
-        if (dotprod >= 1.0)
-            dotprod = DOUBLE_THRESHOLD;
-        else if (dotprod <= -1.0)
-            dotprod = -DOUBLE_THRESHOLD;
-        auto ang = acos(dotprod);
-
-        Matrix3d mymatr;
-        mymatr << fr1_side, fr1_mid, fr2_side;
-        if (mymatr.determinant() < 0)
-            ang = -ang;
-        return ang * RAD2DEG;
-    }
-    
-    template<>
-    inline double get_dihedral<std::vector<double>>(const std::vector<double>& a_xyz, const std::vector<double>& b_xyz, const std::vector<double>& c_xyz, const std::vector<double>& d_xyz) noexcept {
-        return get_dihedral_raw(&a_xyz[0], &b_xyz[0], &c_xyz[0], &d_xyz[0]);
-    }
-    
-    // template<>
-    // inline double get_dihedral<BoostRow>(const BoostRow& a_xyz, const BoostRow& b_xyz, const BoostRow& c_xyz, const BoostRow& d_xyz) noexcept {
-    //     return 0.0;
-    // }
 
     template<class MType>
     void make_centered(MType& xyzs) {
@@ -250,146 +170,6 @@ namespace Utils {
         }
     }
 
-    class VectorXyzContainer {
-        private:
-            using CoordMatrix = std::vector<std::vector<double>>;
-            unsigned int nrows;
-            CoordMatrix xyz_;
-        
-        public:
-            static constexpr int DIM = 3;
-
-            VectorXyzContainer() {}
-            VectorXyzContainer(decltype(nrows) natoms) : nrows(natoms), 
-                                                         xyz_(CoordMatrix(natoms, std::vector<double>(DIM))) {}
-
-            inline const std::vector<double>& get_atom(const int& index) const noexcept
-            { return xyz_[index]; }
-
-            inline const double* get_atom_raw(const int& index) const noexcept
-            { return &(xyz_[index][0]); }
-
-            inline void set_atom(const int& index, const std::vector<double>& new_coords) noexcept
-            { xyz_[index] = new_coords; }
-
-            inline double get_distance(const int& a_idx, const int& b_idx) const noexcept
-            { return Utils::get_distance(get_atom(a_idx), get_atom(b_idx)); }
-            
-            inline double get_vangle(const int& a_idx, const int& b_idx, const int& c_idx) const noexcept
-            { return Utils::get_vangle(get_atom(a_idx), get_atom(b_idx), get_atom(c_idx)); }
-                        
-            inline double get_dihedral(const int& a_idx, const int& b_idx, const int& c_idx, const int& d_idx) const noexcept
-            { return Utils::get_dihedral(get_atom(a_idx), get_atom(b_idx), get_atom(c_idx), get_atom(d_idx)); }
-
-            inline std::vector<std::vector<double>>::iterator begin() noexcept { return xyz_.begin(); }
-            inline std::vector<std::vector<double>>::iterator end() noexcept { return xyz_.end(); }
-            inline std::vector<std::vector<double>>::const_iterator cbegin() const noexcept { return xyz_.cbegin(); }
-            inline std::vector<std::vector<double>>::const_iterator cend() const noexcept { return xyz_.cend(); }
-
-            std::string repr() const noexcept {
-                py::list res;
-                for (auto it = xyz_.cbegin(); it < xyz_.cend(); it++) {
-                    py::list temp;
-                    for (unsigned int j = 0; j < 3; ++j)
-                        temp.append(py::cast((*it)[j]));
-                    res.append(temp);
-                }
-                return py::repr(res).cast<std::string>();
-            }
-    };
-    
-    class BoostXyzContainer {
-        public:
-            using coord_matrix_t = boost::numeric::ublas::matrix<double>;
-            using matrix_row_t = boost::numeric::ublas::matrix_row<coord_matrix_t>;
-        
-            static constexpr int DIM = 3;
-
-            BoostXyzContainer() {}
-            BoostXyzContainer(unsigned int natoms) : xyz_(coord_matrix_t(natoms, DIM)) { }
-
-            inline const matrix_row_t get_atom(const int& index) noexcept
-            { return matrix_row_t(xyz_, index); }
-
-            inline const double* get_atom_raw(const int& index) const noexcept
-            { return &xyz_(index, 0); }
-
-            void set_atom(const int& index, std::initializer_list<double> new_coords)
-            { std::copy(new_coords.begin(), new_coords.end(), &xyz_(index, 0)); }
-
-            inline double get_distance(const int& a_idx, const int& b_idx) noexcept
-            { return Utils::get_distance(get_atom(a_idx), get_atom(b_idx)); }
-            
-            inline double get_vangle(const int& a_idx, const int& b_idx, const int& c_idx) const noexcept
-            { return Utils::get_vangle_raw(get_atom_raw(a_idx), get_atom_raw(b_idx), get_atom_raw(c_idx)); }
-                        
-            inline double get_dihedral(const int& a_idx, const int& b_idx, const int& c_idx, const int& d_idx) const noexcept
-            { return Utils::get_dihedral_raw(get_atom_raw(a_idx), get_atom_raw(b_idx), get_atom_raw(c_idx), get_atom_raw(d_idx)); }
-            
-            inline coord_matrix_t& to_boost_format() noexcept 
-            { return xyz_; }
-
-            // inline std::vector<std::vector<double>>::iterator begin() noexcept { return xyz_.begin(); }
-            // inline std::vector<std::vector<double>>::iterator end() noexcept { return xyz_.end(); }
-            // inline std::vector<std::vector<double>>::const_iterator cbegin() const noexcept { return xyz_.cbegin(); }
-            // inline std::vector<std::vector<double>>::const_iterator cend() const noexcept { return xyz_.cend(); }
-        
-        private:
-            coord_matrix_t xyz_;
-    };
-
-    
-    template<class C>
-    class Coordinates {
-        using container_t = C;
-        private:
-            container_t xyz_;
-
-        public:
-            Coordinates() {}
-            Coordinates(const int &natoms) : xyz_(container_t(natoms)) {}
-
-            inline decltype(auto) get_atom(const int & index) noexcept
-            { return xyz_.get_atom(index); }
-            
-            inline const double* get_atom_raw(const int & index) const noexcept
-            { return xyz_.get_atom_raw(index); }
-            
-            void set_atom(const int & index, std::initializer_list<double> new_coords)
-            { xyz_.set_atom(index, new_coords); }
-
-            inline double get_distance(const int& a_idx, const int& b_idx) noexcept
-            { return xyz_.get_distance(a_idx, b_idx); }
-            
-            inline double get_vangle(const int& a_idx, const int& b_idx, const int& c_idx) noexcept
-            { return xyz_.get_vangle(a_idx, b_idx, c_idx); }
-            
-            inline double get_dihedral(const int& a_idx, const int& b_idx, const int& c_idx, const int& d_idx) noexcept
-            { return xyz_.get_dihedral(a_idx, b_idx, c_idx, d_idx); }
-            
-            inline BoostXyzContainer::coord_matrix_t& to_boost_format() noexcept 
-            { return xyz_.to_boost_format(); }
-
-            // inline decltype(auto) begin() noexcept { return xyz_.begin(); }
-            // inline decltype(auto) end() noexcept { return xyz_.end(); }
-            // inline decltype(auto) cbegin() const noexcept { return xyz_.cbegin(); }
-            // inline decltype(auto) cend() const noexcept { return xyz_.cend(); }
-
-            inline std::string repr() const noexcept { return xyz_.repr(); }
-    };
-
-    struct InvalidChar {
-        bool operator()(char c) const {
-            return !isprint(static_cast<unsigned char>(c));
-        }
-    };
-
-    // template <typename MType> std::string repr_matrix(const MType& m);
-    // template <typename MType> std::string repr_eigen_matrix(const MType& m);
-    // template <typename MType> std::string repr_gsl_matrix(const MType* m);
-    // template <typename MType> std::string repr_gsl_vector(const MType* m);
-    // template <typename VType> std::string repr_vector(const VType& v);
-    // template <typename Type> std::string repr_sorted(const Type& v);
     template <typename MType>
     std::string repr_matrix(const MType& m) {
         py::list res;
@@ -573,4 +353,4 @@ namespace Utils {
     const std::vector<int> generate_atom_ints(std::vector<std::string> inp);
 }
 
-#endif // UTILS_H
+#endif // PYXYZ_UTILS_H

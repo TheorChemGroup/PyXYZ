@@ -11,9 +11,14 @@ pybind11_add_module(pyxyz_base
 target_include_directories(pyxyz_base PUBLIC ../include)
 target_compile_features(pyxyz_base PUBLIC cxx_std_17)
 set_target_properties(pyxyz_base PROPERTIES CXX_EXTENSIONS OFF)
-target_link_libraries(pyxyz_base PRIVATE fmt::fmt GSL::gslcblas Eigen3::Eigen)
 set_target_properties(pyxyz_base PROPERTIES POSITION_INDEPENDENT_CODE ON)
 set_target_properties(pyxyz_base PROPERTIES LINKER_LANGUAGE CXX)
+
+# External library dependencies
+target_link_libraries(pyxyz_base PRIVATE fmt::fmt GSL::gslcblas Eigen3::Eigen nlohmann_json::nlohmann_json)
+
+# Dependencies on my libraries (see /deps/...) 
+target_link_libraries(pyxyz_base PRIVATE ChemCppUtils::ChemCppUtils)
 
 target_compile_definitions(pyxyz_base PRIVATE
     BOOST_UBLAS_NDEBUG

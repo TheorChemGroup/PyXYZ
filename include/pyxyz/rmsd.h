@@ -1,23 +1,9 @@
 #ifndef RMSD_H
 #define RMSD_H
 
-#include <iostream>
 #include <limits>
 
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-#include <pybind11/numpy.h>
-
-#include "fmt/core.h"
-#include "fmt/args.h"
-
-#include <boost/numeric/ublas/matrix.hpp>
-#include <boost/numeric/ublas/matrix_proxy.hpp>
-#include <boost/numeric/ublas/lu.hpp>
-
 #include "utils.h"
-
-namespace py = pybind11;
 
 
 template<class IC>
@@ -40,36 +26,41 @@ class RmsdCalculator {
         template <class T> using VectorView = boost::numeric::ublas::vector_indirect<boost::numeric::ublas::vector<T>, IndArray>;
     
     private:
-        const int n_atoms;
-        const double cutoff;
+        int n_atoms;
+        double cutoff;
         Matrix p_coord, q_coord;
-        const isomorphism_container_t& isomorphisms;
-        const single_isomorphism_t& simple_reorder;
+        isomorphism_container_t* isomorphisms;
+        single_isomorphism_t* simple_reorder;
         bool mirror_match;
 
     public:
-        RmsdCalculator(const isomorphism_container_t& isomorphisms, const single_isomorphism_t& simple_reorder, const double& cutoff, const bool& mirror_match)
+        RmsdCalculator () : n_atoms(-1) { }
+
+        RmsdCalculator(isomorphism_container_t& isomorphisms, single_isomorphism_t& simple_reorder, const double cutoff, const bool mirror_match)
             : n_atoms(simple_reorder.size()),
               cutoff(cutoff),
               p_coord(Matrix(n_atoms, 3)),
               q_coord(Matrix(n_atoms, 3)),
-              isomorphisms(isomorphisms),
-              simple_reorder(simple_reorder),
+              isomorphisms(&isomorphisms),
+              simple_reorder(&simple_reorder),
               mirror_match(mirror_match)
         { }
 
-        const double calc(Matrix& p_all, Matrix& q_all) {
+        inline double get_natoms() const noexcept { return n_atoms; }
+        inline double get_cutoff() const noexcept { return cutoff; }
+
+        double calc(const Matrix& p_all, const Matrix& q_all) {
             double best_rmsd = std::numeric_limits<double>::max();
-            for(const auto& isomorphism : isomorphisms) {
+            for(const auto& isomorphism : (*isomorphisms)) {
                 for(int i = 0; i < n_atoms; ++i) { // Must apply all rearrangements right here!
                     for(int j = 0; j < 3; ++j) {
-                        p_coord(i, j) = p_all(simple_reorder[i], j);
+                        p_coord(i, j) = p_all((*simple_reorder).at(i), j);
                         q_coord(i, j) = q_all(isomorphism[i], j);
                     }
                 }
 
-                Utils::make_centered(p_coord);
-                Utils::make_centered(q_coord);
+                PyxyzUtils::make_centered(p_coord);
+                PyxyzUtils::make_centered(q_coord);
 
                 FMatrix<3, 3> C, V, W;
                 FVector<3> S;
@@ -87,7 +78,7 @@ class RmsdCalculator {
                     for (unsigned int j = 0; j < 3; ++j)
                         W(i, j) = V_ei(j, i);
 
-                if (!mirror_match && (Utils::det3x3(V) * Utils::det3x3(W) < 0.0)) {
+                if (!mirror_match && (PyxyzUtils::det3x3(V) * PyxyzUtils::det3x3(W) < 0.0)) {
                     for(int i = 0; i < 3; i++)
                         V(i, 2) = -V(i, 2);
                 }
@@ -113,16 +104,16 @@ class RmsdCalculator {
             double best_rmsd = std::numeric_limits<double>::max();
             FMatrix<3, 3> U_best;
             CoordVector q_center;
-            for(const auto& isomorphism : isomorphisms) {
+            for(const auto& isomorphism : (*isomorphisms)) {
                 for(int i = 0; i < n_atoms; ++i) { // Must apply all rearrangements right here!
                     for(int j = 0; j < 3; ++j) {
-                        p_coord(i, j) = p_all(simple_reorder[i], j);
+                        p_coord(i, j) = p_all((*simple_reorder)[i], j);
                         q_coord(i, j) = q_all(isomorphism[i], j);
                     }
                 }
 
-                Utils::make_centered(p_coord);
-                Utils::make_centered(q_coord, &q_center(0));
+                PyxyzUtils::make_centered(p_coord);
+                PyxyzUtils::make_centered(q_coord, &q_center(0));
 
                 FMatrix<3, 3> C, V, W;
                 FVector<3> S;
@@ -140,7 +131,7 @@ class RmsdCalculator {
                     for (unsigned int j = 0; j < 3; ++j)
                         W(i, j) = V_ei(j, i);
 
-                if (!mirror_match && (Utils::det3x3(V) * Utils::det3x3(W) < 0.0)) {
+                if (!mirror_match && (PyxyzUtils::det3x3(V) * PyxyzUtils::det3x3(W) < 0.0)) {
                     for(int i = 0; i < 3; i++)
                         V(i, 2) = -V(i, 2);
                 }
@@ -160,8 +151,8 @@ class RmsdCalculator {
                 if (best_rmsd < cutoff)
                     break;
             }
-            auto U_best_np = Utils::ublas_matrix_to_np(U_best);
-            auto q_center_np = Utils::ublas_vector_to_np(q_center);
+            auto U_best_np = PyxyzUtils::ublas_matrix_to_np(U_best);
+            auto q_center_np = PyxyzUtils::ublas_vector_to_np(q_center);
             return py::make_tuple(best_rmsd, U_best_np, q_center_np);
         }
 };

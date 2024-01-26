@@ -1,30 +1,23 @@
 #ifndef CONFPOOL_H
 #define CONFPOOL_H
 
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-#include <pybind11/numpy.h>
-
-#include <iostream>
-#include <vector>
-#include <unordered_map>
-
-#include "fmt/core.h"
-#include "fmt/args.h"
-
 #include "utils.h"
-// #include "molproxy.h"
+#include "molproxy.h"
+#include "rmsd.h"
 
-namespace py = pybind11;
-
-class MolProxy;
+struct RmsdSettings {
+    double rmsd_cutoff;
+    bool mirror_match;
+};
 
 class Confpool {
     private:
-        using coord_container_t = Utils::Coordinates<Utils::BoostXyzContainer>;
+        using coord_container_t = Utils::BoostXyzContainer<3>;
         using symbol_container_t = std::vector<std::string>;
         using single_isomorphism_t = std::vector<unsigned int>;
         using isomorphism_container_t = std::vector<single_isomorphism_t>;
+        using rmsd_calculator_t = RmsdCalculator<isomorphism_container_t>;
+        using charges_container_t = std::vector<int>;
  
         symbol_container_t sym_;
         std::vector<coord_container_t> coord_;
@@ -36,9 +29,11 @@ class Confpool {
         unsigned int natoms;
         unsigned int iteration_idx;
         py::object rmsd_graph;
-        py::module_ mt_module, utils_module; 
- 
-        int include(const py::str& filename);
+        rmsd_calculator_t rmsd_calculator;
+        charges_container_t charges_container;
+        py::module_ mt_module, utils_module;
+
+        int include(const std::string filename);
         void resize();
         void remove_structure(const int& idx);
         void remove_key(const std::string& keyname);
@@ -52,15 +47,12 @@ class Confpool {
         Confpool(const Confpool &) = default;
         Confpool(const py::object& copy) {
             if (copy.is(py::none())) {
-                // fmt::print("Initializing as new\n");
                 natoms = 0;
                 rmsd_graph = py::none();
-                mt_module = py::module::import("moltopology");
-                utils_module = py::module::import("utils");
+                mt_module = py::module::import("ringo.pyutils.pyxyz.moltopology");
+                utils_module = py::module::import("ringo.pyutils.pyxyz.utils");
             } else {
-                // fmt::print("Initializing as copy\n");
                 *this = Confpool(copy.cast<const Confpool&>());
-                // fmt::print("Copied as size {}\n", this->coord_.size());
             }
         }
         Confpool& __iter__();
@@ -72,8 +64,10 @@ class Confpool {
         void __delitem__(const py::object& py_key);
         py::int_ __len__() { return py::cast(coord_.size()); }
 
-        py::int_ include_from_file(const py::str& py_filename);
-        void include_from_xyz(const py::array_t<double>& xyz, const py::str& descr);
+        py::int_ include_from_file(py::str py_filename);
+        void include_from_xyz_py(const py::array_t<double>& xyz, const py::str& descr);
+        void include_from_xyz(const coord_container_t& xyz, const std::string& descr);
+        bool include_from_xyz_with_rmsdcheck(const coord_container_t& xyz, const std::string& descr);
         void include_subset(Confpool& other, const py::list& py_idxs);
         void float_from_descr(const py::str& keyname, const py::int_& idx);
         py::object filter(const py::function& py_parser, const py::bool_& inplace);
@@ -84,31 +78,76 @@ class Confpool {
         py::int_ count(const py::function& py_criterion);
 
         void generate_connectivity(const int& index, const py::kwargs& kwargs);
+        void generate_connectivity_from_graph(py::object molgr, const py::kwargs& kwargs);
         py::int_ generate_isomorphisms();
+        void add_rmsd_settings(const RmsdSettings rmsd_settings);
 
         py::object sort(const py::str& py_keyname, const py::bool_& py_ascend, const py::bool_& inplace);
-        void save(const py::str& py_filename) const;
+        void save_xyz(const py::str& py_filename) const;
+        void save_sdf(const py::str& py_filename, std::string molname);
+        
         py::dict as_table() const;
         py::array_t<double> get_rmsd_matrix(const py::kwargs& kwargs);
         py::tuple calc_rmsd(const int& idxA, const int& idxB, const py::kwargs& kwargs);
 
+        inline int size() const noexcept { return coord_.size(); }
         inline const symbol_container_t& symbols_access() const { return sym_; }
+        void set_atom_symbols(const symbol_container_t& symbols);
         inline coord_container_t& coord_access(const int& i) { return coord_[i]; }
         inline std::string& descr_access(const int& i) { return descr_[i]; }
         inline std::vector<double>& key_access(const std::string& key) { return keys_.at(key); }
         inline const std::unordered_map<std::string, std::vector<double>>& key_full_access() const { return keys_; }
-        inline const int get_natoms() const noexcept { return natoms; }
+        inline int get_natoms() const noexcept { return natoms; }
         py::object get_connectivity() { return this->rmsd_graph; }
+        inline int get_num_isomorphisms() const noexcept { return isomorphisms.size(); }
         
         inline void prepare_key(const std::string& keyname) noexcept {
             if (keys_.find(keyname) == keys_.end())
                 keys_[keyname] = std::vector<double>(coord_.size());
         }
 
+        void set_charges(const charges_container_t& external_charges) {
+            if (natoms > 0)
+                assertm(external_charges.size() == natoms, fmt::format("Size mismatch between provided charge list ({}) and the current number of atoms ({})", repr(external_charges), natoms));
+            charges_container = external_charges;
+        }
+        bool charges_are_non_trivial() const;
+
         inline void py_print(const std::string& text) noexcept {
             utils_module.attr("py_print")(py::cast(text));
         }
 };
 
+#ifdef MCR_PARALLEL
+    class SharedConfpool {
+        public:
+            SharedConfpool (Confpool& p) : p(p), conformers_count(0) { }
+            
+            int size() const {
+                return conformers_count.load();
+            }
+
+            template <class C>
+            void include_from_xyz(const C& new_coords, const std::string& description) {
+                std::lock_guard<std::mutex> guard(mutex);
+                p.include_from_xyz(new_coords, description);
+                conformers_count.fetch_add(1);
+            }
+            
+            template <class C>
+            bool include_from_xyz_with_rmsdcheck(const C& new_coords, const std::string& description) {
+                std::lock_guard<std::mutex> guard(mutex);
+                auto successful = p.include_from_xyz_with_rmsdcheck(new_coords, description);
+                if (successful)
+                    conformers_count.fetch_add(1);
+                return successful;
+            }
+
+        private:
+            Confpool& p;
+            std::mutex mutex;
+            std::atomic<int> conformers_count;
+    };
+#endif
 
 #endif // CONFPOOL_H

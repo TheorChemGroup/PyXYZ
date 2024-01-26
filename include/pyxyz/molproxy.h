@@ -1,9 +1,7 @@
 #ifndef MOLPROXY_H
 #define MOLPROXY_H
 
-#include "confpool.h"
-
-namespace py = pybind11;
+class Confpool;
 
 class MolProxy {
     public:
@@ -14,14 +12,14 @@ class MolProxy {
         py::object __getattr__(const py::str& py_attr);
         void __setattr__(const py::str& py_attr, const py::object& value);
         
-        py::float_ l(const py::int_& a, const py::int_& b);
-        py::float_ v(const py::int_& a, const py::int_& b, const py::int_& c);
-        py::float_ z(const py::int_& a, const py::int_& b, const py::int_& c, const py::int_& d);
+        py::float_ l(const int a, const int b);
+        py::float_ v(const int a, const int b, const int c);
+        py::float_ z(const int a, const int b, const int c, const int d);
 
         py::tuple rmsd(const MolProxy& other, const py::kwargs& kwargs);
-        py::object get_connectivity() { return base_->get_connectivity(); }
+        py::object get_connectivity();
 
-        const int get_index() const { return idx_; }
+        int get_index() const { return idx_; }
 
     private:
         inline const std::string& get_descr();
