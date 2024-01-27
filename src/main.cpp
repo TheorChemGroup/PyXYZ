@@ -34,6 +34,7 @@ PYBIND11_MODULE(pyxyz_base, m) {
         .def("float_from_descr", &Confpool::float_from_descr)
         .def("filter", &Confpool::filter, py::arg(), py::arg("inplace") = true)
         .def("count", &Confpool::count)
+        .def("is_empty", &Confpool::is_empty)
         .def("upper_cutoff", &Confpool::upper_cutoff, py::arg(), py::arg(), py::arg("inplace") = true)
         .def("lower_cutoff", &Confpool::lower_cutoff, py::arg(), py::arg(), py::arg("inplace") = true)
         .def("sort", &Confpool::sort, py::arg(), py::arg("ascending") = true, py::arg("inplace") = true)

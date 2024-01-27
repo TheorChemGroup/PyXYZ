@@ -312,19 +312,25 @@ py::dict Confpool::as_table() const {
 
 void Confpool::full_check() const {
     if (coord_.size() != descr_.size())
-        throw std::runtime_error(fmt::format("Mismatch of container sizes (coord and descr): {} vs. {}", coord_.size(), descr_.size()));
+        throw std::runtime_error(fmt::format("Mismatch of container sizes (coord and descr): {} vs. {}",
+            coord_.size(), descr_.size())
+        );
     
     for(auto& pair : keys_) { // pair = key, std::vector<double>
         if (pair.second.size() != coord_.size())
-            throw std::runtime_error(fmt::format("Mismatch of container sizes (key='{}' container != coord): {} != {}", pair.first, pair.second.size(), coord_.size()));
+            throw std::runtime_error(fmt::format("Mismatch of container sizes (key='{}' container != coord): {} != {}",
+                pair.first, pair.second.size(), coord_.size())
+            );
     }
 
     if (coord_.size() != proxies_.size())
-        throw std::runtime_error(fmt::format("Mismatch of container sizes (coord and proxy container): {} vs. {}", coord_.size(), proxies_.size()));
+        throw std::runtime_error(fmt::format("Mismatch of container sizes (coord and proxy container): {} vs. {}",
+            coord_.size(), proxies_.size())
+        );
     
     for (int i = 0; i < coord_.size(); ++i)
-        if (proxies_[i].get_index() != i)
-            throw std::runtime_error(fmt::format("MolProxy #{} has number {} (must be equal)", i, proxies_[i].get_index()));
+        if (proxies_.at(i).get_index() != i)
+            throw std::runtime_error(fmt::format("MolProxy #{} has number {} (must be equal)", i, proxies_.at(i).get_index()));
 }
 
 py::object Confpool::sort(const py::str& py_keyname, const py::bool_& py_ascend, const py::bool_& inplace) {

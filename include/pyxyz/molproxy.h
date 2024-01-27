@@ -1,5 +1,4 @@
-#ifndef MOLPROXY_H
-#define MOLPROXY_H
+#pragma once
 
 class Confpool;
 
@@ -30,6 +29,3 @@ class MolProxy {
         Confpool* base_;
         int idx_;
 };
-
-
-#endif // MOLPROXY_H

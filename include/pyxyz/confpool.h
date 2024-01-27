@@ -49,8 +49,8 @@ class Confpool {
             if (copy.is(py::none())) {
                 natoms = 0;
                 rmsd_graph = py::none();
-                mt_module = py::module::import("ringo.pyutils.pyxyz.moltopology");
-                utils_module = py::module::import("ringo.pyutils.pyxyz.utils");
+                mt_module = py::module::import("pyxyz.moltopology");
+                utils_module = py::module::import("pyxyz.utils");
             } else {
                 *this = Confpool(copy.cast<const Confpool&>());
             }
@@ -91,6 +91,7 @@ class Confpool {
         py::tuple calc_rmsd(const int& idxA, const int& idxB, const py::kwargs& kwargs);
 
         inline int size() const noexcept { return coord_.size(); }
+        bool is_empty() const { full_check(); return coord_.size() == 0; }
         inline const symbol_container_t& symbols_access() const { return sym_; }
         void set_atom_symbols(const symbol_container_t& symbols);
         inline coord_container_t& coord_access(const int& i) { return coord_[i]; }
