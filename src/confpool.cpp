@@ -1,15 +1,6 @@
-#include <chrono>
-#include <limits>
-
-#ifdef WIN_PLATFORM
-    #include <windows.h>
-    #include <stdio.h>
-    #include <wchar.h>
-    #include <string.h>
-#endif
-
 #include <pyxyz/confpool.h>
 #include <pyxyz/molproxy.h>
+#include <chemcpputils/macros/assertion.h>
 
 
 py::int_ Confpool::include_from_file(py::str py_filename) {
@@ -18,7 +9,7 @@ py::int_ Confpool::include_from_file(py::str py_filename) {
 }
 
 int Confpool::include(const std::string filename) {
-    auto mylines = PyxyzUtils::readlines_rofl(filename);
+    auto mylines = PyxyzUtils::readlines(filename);
     const auto filename_str = filename;
     int cline = 0;
     int added_count = 0;
@@ -816,4 +807,10 @@ MolProxy Confpool::__next__() {
     } else {
         throw py::stop_iteration();
     }
+}
+
+void Confpool::set_charges(const charges_container_t& external_charges) {
+    if (natoms > 0)
+        assertm(external_charges.size() == natoms, fmt::format("Size mismatch between provided charge list ({}) and the current number of atoms ({})", PyxyzUtils::repr(external_charges), natoms));
+    charges_container = external_charges;
 }

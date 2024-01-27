@@ -1,5 +1,4 @@
-#ifndef RMSD_H
-#define RMSD_H
+#pragma once
 
 #include <limits>
 
@@ -156,5 +155,3 @@ class RmsdCalculator {
             return py::make_tuple(best_rmsd, U_best_np, q_center_np);
         }
 };
-
-#endif // RMSD_H

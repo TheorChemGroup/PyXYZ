@@ -1,29 +1,28 @@
-// #include <iostream>
-// #include <fstream>
-// #include <math.h>
-// #include <numeric>
-
-#ifdef WIN_PLATFORM
-    #include <windows.h>
-    #include <stdio.h>
-    #include <wchar.h>
-    #include <string.h>
-#endif
-
-// #include <pybind11/pybind11.h>
-// #include <pybind11/stl.h>
-// #include <pybind11/numpy.h>
-
-// #include <boost/numeric/ublas/matrix.hpp>
-// #include <boost/numeric/ublas/matrix_proxy.hpp>
-
-// #include <Eigen/Dense>
-// #include <gsl/gsl_cblas.h>
-// #include <fmt/xchar.h> // <<<<<<<<<<<<<<<<<<<
-
 #include <pyxyz/utils.h>
 
+
 namespace PyxyzUtils {
+    std::vector<std::string> readlines(std::string filename) {
+        #ifdef WIN_PLATFORM
+            std::ifstream infile(ConvertFromUtf16ToUtf8(py::handle(filename).cast<std::wstring>())); // py::handle(filename).cast<std::wstring>().c_str(), std::ios::in | std::ios::binary
+        #else
+            std::ifstream infile(filename);
+        #endif
+
+        std::string str;
+        std::vector<std::string> reslines;
+
+        if(!infile.is_open())
+            throw std::runtime_error("File not found " + filename);
+
+        while (std::getline(infile, str))
+        {
+            erase_remove_if(str, InvalidChar());
+            reslines.push_back(str);
+        }
+        return reslines;
+    }
+    
     #ifdef WIN_PLATFORM
         std::string ConvertFromUtf16ToUtf8(const std::wstring& wstr) {
             std::string convertedString;

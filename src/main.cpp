@@ -5,6 +5,7 @@
 #include <pyxyz/confpool.h>
 #include <pyxyz/molproxy.h>
 
+
 PYBIND11_MODULE(pyxyz_base, m) {
     py::class_<MolProxy>(m, "MolProxy")
         .def("__getitem__", &MolProxy::__getitem__)

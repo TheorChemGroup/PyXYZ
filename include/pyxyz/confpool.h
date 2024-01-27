@@ -1,9 +1,8 @@
-#ifndef CONFPOOL_H
-#define CONFPOOL_H
+#pragma once
 
-#include "utils.h"
-#include "molproxy.h"
-#include "rmsd.h"
+#include <pyxyz/utils.h>
+#include <pyxyz/molproxy.h>
+#include <pyxyz/rmsd.h>
 
 struct RmsdSettings {
     double rmsd_cutoff;
@@ -12,7 +11,7 @@ struct RmsdSettings {
 
 class Confpool {
     private:
-        using coord_container_t = Utils::BoostXyzContainer<3>;
+        using coord_container_t = ChemCppUtils::BoostXyzContainer<3>;
         using symbol_container_t = std::vector<std::string>;
         using single_isomorphism_t = std::vector<unsigned int>;
         using isomorphism_container_t = std::vector<single_isomorphism_t>;
@@ -107,11 +106,7 @@ class Confpool {
                 keys_[keyname] = std::vector<double>(coord_.size());
         }
 
-        void set_charges(const charges_container_t& external_charges) {
-            if (natoms > 0)
-                assertm(external_charges.size() == natoms, fmt::format("Size mismatch between provided charge list ({}) and the current number of atoms ({})", repr(external_charges), natoms));
-            charges_container = external_charges;
-        }
+        void set_charges(const charges_container_t& external_charges);
         bool charges_are_non_trivial() const;
 
         inline void py_print(const std::string& text) noexcept {
@@ -150,5 +145,3 @@ class Confpool {
             std::atomic<int> conformers_count;
     };
 #endif
-
-#endif // CONFPOOL_H

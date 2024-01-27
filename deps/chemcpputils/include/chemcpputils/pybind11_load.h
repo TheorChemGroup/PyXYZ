@@ -4,6 +4,8 @@
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
 
-namespace ChemCppUtils {
 namespace py = pybind11;
+
+namespace ChemCppUtils {
+    namespace py = pybind11;
 }
