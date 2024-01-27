@@ -38,3 +38,6 @@ def _rmsd_interval(self, start_rmsd, end_rmsd, matr):
 from .molgraph import Molecule
 
 base.Confpool.rmsd_fromto = _rmsd_interval
+
+# Load from 'base' all classes/functions that user will need
+Confpool = base.Confpool
