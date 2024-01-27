@@ -11,6 +11,12 @@ target_include_directories(ChemCppUtils
         $<INSTALL_INTERFACE:include>
 )
 
+if((CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo"))
+    target_compile_definitions(pyxyz_base PRIVATE
+        CHEMCPPUTILS_ASSERTIONS_FILELINE
+    )
+endif()
+
 # Specify the C++ standard
 target_compile_features(ChemCppUtils INTERFACE cxx_std_17)
 add_library(ChemCppUtils::ChemCppUtils ALIAS ChemCppUtils)
