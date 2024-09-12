@@ -8,4 +8,4 @@ _generate/
 *env*
 tests/*.xyz
 CMakeUserPresets.json
-.vscode/**
+publix/

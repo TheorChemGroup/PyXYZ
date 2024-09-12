@@ -43,4 +43,4 @@ htmlhelp_basename = "pyxyzdoc"
 
 master_doc = "index"
 
-intersphinx_mapping = {"https://docs.python.org/": None}
+intersphinx_mapping = {'python': ('https://docs.python.org/3', None)}
