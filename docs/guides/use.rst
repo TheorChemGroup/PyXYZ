@@ -5,6 +5,7 @@ The ``pyxyz`` library defines two classes: ``Confpool``, i.e. :py:class:`pyxyz.p
 
 The ``Confpool`` class provides a set of methods to manipulate and analyze a collection of molecular structures. ``Confpool`` objects are created in several ways:
 
+
 OOP nuances
 -----------
 
