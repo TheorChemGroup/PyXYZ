@@ -1,6 +1,7 @@
+.. _purpose-label:
+
 Purpose of the project
 ======================
-
 
 ``pyxyz`` is a Python library written in C++ using Pybind11. This library provides several operations that can be performed on an ensemble of molecular conformations stored in the XYZ format. Typically, programs for conformational search provide results in the form of XYZ files, which need to be converted to input files for subsequent quantum chemical optimization. Before doing this, one might want to perform the following operations before generating the input files:
 
@@ -41,3 +42,10 @@ The ``pyxyz`` library allows solving these problems in a few lines of Python cod
 
 
 For an example of extensive RMSD filtering see the `example notebook <https://gitlab.com/knvvv/pyxyz/-/blob/master/example_notebook/demo.ipynb?ref_type=heads>`_.
+
+The Assumption
+--------------
+
+Since PyXYZ is the library for working with conformational ensembles, an assumption is made about the contents of your XYZ files:
+
+**Each conformation in XYZ file (loaded/saved) and in Confpool object should contain the same number of atoms in the same order (e.g. if first conformation contains C1, H2, H3, but the second one has H1, C2, H3, then you get an error)**

@@ -1,7 +1,7 @@
 Welcome to PyXYZ's documentation!
 =================================
 
-PyXYZ - A Python Library for Molecular Geometry Manipulation
+PyXYZ - A Python Library for Conformer Ensemble Manipulation
 
 Links
 -----
@@ -22,6 +22,7 @@ Links
 
    guides/purpose
    guides/install
-   guides/use
+   guides/quickstart
+   guides/cheatsheet
+   guides/tutorials
    source/pyxyz
-   guides/compile

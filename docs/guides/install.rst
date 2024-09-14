@@ -9,7 +9,7 @@ Make sure that you are on Linux (x86\_64) and your Python version is \>= 3.8
 
     $ python --version
     Python 3.12.2
-    # For example, 3.12 is newer than 3.8 😉
+    # In this example, 3.12 is newer than 3.8
 
 PyXYZ can be installed using this command:
 

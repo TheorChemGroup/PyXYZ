@@ -8,4 +8,5 @@ _generate/
 *env*
 tests/*.xyz
 CMakeUserPresets.json
-publix/
+.vscode/**
+example_notebook/.ipynb_checkpoints/**
