@@ -1,7 +1,5 @@
 # PyXYZ - A Python Library for Conformer Ensemble Manipulation
 
-## Introduction
-
 `pyxyz` is a Python library written in C++ using Pybind11. This library provides several operations that can be performed on an ensemble of molecular conformations stored in the XYZ format. Typically, programs for conformational search provide results in the form of XYZ files, which need to be converted to input files for subsequent quantum chemical optimization. Before doing this, one might want to perform the following operations before generating the input files:
 
 - Discard conformations with excessively high energy
@@ -15,7 +13,7 @@ The `pyxyz` library allows solving these problems in a few lines of Python code.
 
 
 ```bash
-pip install pyxyz24
+pip install --upgrade pyxyz24
 ```
 
 ```python
