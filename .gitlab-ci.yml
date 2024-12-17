@@ -3,19 +3,23 @@ image: python:3.11-slim-bookworm
 test:
   stage: test
   script:
-  - pip install -U sphinx furo numpy pyxyz24
-  - python -c "import pyxyz.test; pyxyz.test.run_tests()"
-  - sphinx-build -b html ./docs public
+    - apt-get update -y
+    - apt-get install -y build-essential
+    - pip install -U sphinx furo numpy pyxyz24
+    - python -c "import pyxyz.test; pyxyz.test.run_tests()"
+    - sphinx-build -b html ./docs public
   rules:
     - if: $CI_COMMIT_REF_NAME != $CI_DEFAULT_BRANCH
     
 pages:
   stage: deploy
   script:
-  - pip install -U sphinx furo numpy networkx pyxyz24
-  - sphinx-build -b html ./docs public
+    - apt-get update -y
+    - apt-get install -y build-essential
+    - pip install -U sphinx furo numpy networkx pyxyz24
+    - sphinx-build -b html ./docs public
   artifacts:
     paths:
-    - public
+      - public
   rules:
     - if: $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH

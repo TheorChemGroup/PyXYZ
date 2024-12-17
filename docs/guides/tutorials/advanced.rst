@@ -60,10 +60,10 @@ OOP nuances
 .. code-block:: python
 
     p = Confpool()
-    p = Confpool(other_pool) # p is now an independent copy of other_pool
 
     # All these calls won't modify the original pool (p)
-    p_new = Confpool(p)  # Creates a copy of p
+    p_new = copy.copy(p)  # Creates a copy that references the molecular graph of p
+    p_new = copy.deepcopy(p)  # Creates a copy of p with independec copy of p's molecular graph
 
     p_new = p.sort("Energy", inplace=False)  # Returns a modified copy of p
     res = p.upper_cutoff("Energy", 2.0 * KC2H, inplace=False)
