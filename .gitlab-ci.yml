@@ -3,8 +3,6 @@ image: python:3.11-slim-bookworm
 test:
   stage: test
   script:
-    - apt-get update -y
-    - apt-get install -y build-essential
     - pip install -U sphinx furo numpy pyxyz24
     - python -c "import pyxyz.test; pyxyz.test.run_tests()"
     - sphinx-build -b html ./docs public
@@ -14,8 +12,6 @@ test:
 pages:
   stage: deploy
   script:
-    - apt-get update -y
-    - apt-get install -y build-essential
     - pip install -U sphinx furo numpy networkx pyxyz24
     - sphinx-build -b html ./docs public
   artifacts:
