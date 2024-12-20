@@ -28,6 +28,8 @@ Reorder and filtering
    :header-rows: 0
    :stub-columns: 0
 
+   * - :py:meth:`pyxyz.pyxyz_base.ConfpoolSlice.clone`
+     - Slice to an independent Confpool
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.sort`
      - Sort
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.filter`
@@ -35,9 +37,9 @@ Reorder and filtering
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`
      - RMSD filtering
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.upper_cutoff`
-     - Remove structures where a key is too high
+     - Remove structures where the key is too high
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.lower_cutoff`
-     - Remove structures where a key is too low
+     - Remove structures where the key is too low
 
 
 RMSD utilities
@@ -87,6 +89,27 @@ Analyze
      - Calc dihedral between atoms
    * - :py:meth:`pyxyz.pyxyz_base.MolProxy.xyz`
      - Read/set coordinates of a given conformer
+
+Structure editing
+-----------------
+
+.. list-table::
+   :widths: 60 40
+   :header-rows: 0
+   :stub-columns: 0
+     
+   * - :py:meth:`pyxyz.pyxyz_base.Confpool.align_all_with`
+     - Align all conformations with a given one
+   * - :py:meth:`pyxyz.pyxyz_base.MolProxy.aligned_with`
+     - Align conformation with a given one (as a new matrix)
+   * - :py:meth:`pyxyz.pyxyz_base.MolProxy.align_with`
+     - Align conformation with a given one (modify coordinates)
+   * - :py:meth:`pyxyz.pyxyz_base.Confpool.make_centered`
+     - Center all conformations in Confpool
+   * - :py:meth:`pyxyz.pyxyz_base.MolProxy.centered`
+     - Center a conformation (as a new matrix)
+   * - :py:meth:`pyxyz.pyxyz_base.MolProxy.make_centered`
+     - Center a conformation (modify coordinates)
 
 Save
 ----

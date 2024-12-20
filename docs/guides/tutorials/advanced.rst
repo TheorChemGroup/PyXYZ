@@ -81,6 +81,10 @@ OOP nuances
     res = p.rmsd_filter(0.2, inplace=False)
     p_new = res['Object']  # Returns a modified copy of p
     print(f"New pool ({p_new.size}) has {res['DelCount']} fewer structures compared to the initial one ({p.size})")
+    
+    # Slices can be used to create a new Confpool with some or all confromations in a differen order.
+    # Don't forget to call .clone() to convert slice to an indepented Confpool object
+    p_reversed = p[-1::-1].clone() # p_reversed has the same conformations in reversed order
 
 A small comment on potential bugs: isomorphisms are copied from the old object to the new one without issue, but there may be problems with the molecular graph. To avoid bugs, before calling ``generate_isomorphisms`` for a new object, you should call ``generate_connectivity`` for it.
 
@@ -106,7 +110,7 @@ A small comment on potential bugs: isomorphisms are copied from the old object t
 .. code-block:: python
 
     m = p[0]
-    for m in p:
+    for m in p: # Slices can also be used. "for m in p[1:]:"  etc.
         print(m.descr)
         if m.v(1, 2, 3) > 90.0:
             assert m['Energy'] < 123.0
