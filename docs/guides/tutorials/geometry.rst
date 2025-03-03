@@ -57,3 +57,48 @@ If you need to apply more complex geometric constraints, it can be done in a sin
     p.save('extreme_hbond_analysis.xyz')
 
 Aside from the complex ``hbond_condition``, the filtering part is straightforward. In the second part of the code, there are a few nuances: using ``p["Energy"]`` allows you to get a list of values for an existing key, while setting new values with ``p.descr`` or ``p["Some key"]`` allows you to access their old values.
+
+
+Compute max deviation (:math:`L_\infty`) at optimal RMSD alignment
+------------------------------------------------------------------
+
+When no atoms are ignored (``ignore_elements=[]``):
+
+.. code-block:: python
+
+    p.generate_connectivity(0, mult=1.3)
+    p.generate_isomorphisms()
+    new_p0 = p[0].aligned_with(p[1]) # Align 0th onto 1st
+
+    difference_matr = new_p0 - p[1].xyz
+    row_norms = np.linalg.norm(difference_matr, axis=1)
+    max_difference = np.max(row_norms)
+    print(f"Max deviation = {max_difference}")
+
+    # Save optimal RMSD alignment to SDF
+    p0_mol = Molecule(p[0])
+    for i in p0_mol.G.nodes:
+        p0_mol.G.nodes[i]['xyz'] = new_p0[i, :]
+    p1_mol = Molecule(p[1])
+    (p0_mol + p1_mol).save_sdf('aligned.sdf')
+
+When no atoms are ignored (nontrivial ``ignore_elements``):
+
+.. code-block:: python
+
+    p.generate_connectivity(0, mult=1.3, ignore_elements=['HCarbon'])
+    p.generate_isomorphisms()
+    new_p0 = p[0].aligned_with(p[1]) # Align 0th onto 1st
+
+    nonhydrogen_atoms = np.array(p.simple_reorder)
+    difference_matr = (new_p0 - p[1].xyz)[nonhydrogen_atoms]
+    row_norms = np.linalg.norm(difference_matr, axis=1)
+    max_difference = np.max(row_norms)
+    print(f"Max deviation = {max_difference}")
+
+    p.generate_connectivity(0, mult=1.3) # To write all atoms to SDF
+    p0_mol = Molecule(p[0])
+    for i in p0_mol.G.nodes:
+        p0_mol.G.nodes[i]['xyz'] = new_p0[i, :]
+    p1_mol = Molecule(p[1])
+    (p0_mol + p1_mol).save_sdf('aligned2.sdf')
