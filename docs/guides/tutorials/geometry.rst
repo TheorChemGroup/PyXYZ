@@ -77,12 +77,11 @@ When no atoms are ignored (``ignore_elements=[]``):
 
     # Save optimal RMSD alignment to SDF
     p0_mol = Molecule(p[0])
-    for i in p0_mol.G.nodes:
-        p0_mol.G.nodes[i]['xyz'] = new_p0[i, :]
+    p0_mol.set_xyz(new_p0)
     p1_mol = Molecule(p[1])
     (p0_mol + p1_mol).save_sdf('aligned.sdf')
 
-When no atoms are ignored (nontrivial ``ignore_elements``):
+When some atoms are ignored (nontrivial ``ignore_elements``):
 
 .. code-block:: python
 
@@ -98,7 +97,6 @@ When no atoms are ignored (nontrivial ``ignore_elements``):
 
     p.generate_connectivity(0, mult=1.3) # To write all atoms to SDF
     p0_mol = Molecule(p[0])
-    for i in p0_mol.G.nodes:
-        p0_mol.G.nodes[i]['xyz'] = new_p0[i, :]
+    p0_mol.set_xyz(new_p0)
     p1_mol = Molecule(p[1])
     (p0_mol + p1_mol).save_sdf('aligned2.sdf')
