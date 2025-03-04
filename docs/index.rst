@@ -25,4 +25,5 @@ Links
    guides/quickstart
    guides/cheatsheet
    guides/tutorials
+   guides/history
    source/pyxyz
