@@ -42,4 +42,5 @@ Steps to reproduce optimal orientation and RMSD value **now**:
     reproduced_rmsd = np.sqrt(
         sum(x**2 for x in differences.flatten()) / len(p.simple_reorder))    
     assert abs(manual_rmsd - reproduced_rmsd) < 1e-10
-    
+
+Also, added methods :py:meth:`pyxyz.pyxyz_base.Confpool.get_isomorphisms_group`, :py:meth:`pyxyz.pyxyz_base.Confpool.repr_isomorphisms_group`, :py:meth:`pyxyz.pyxyz_base.Confpool.get_isomorphisms_list` for more convenient analysis of isomorphism group using SageMath.
