@@ -129,8 +129,15 @@ It's worth noting that you can easily remove unnecessary structures and keys:
 
 .. code-block:: python
 
-   del p[0]
-   del p[p.size - 1]
-   del p["MyKey"]
+    del p[0]
+    del p[p.size - 1]
+    del p["MyKey"]
 
 This code deletes the first and last structures in the set, and then removes the ``"MyKey"`` key for all remaining structures.
+
+There are methods to delete previously generated topology and isomorphisms:
+
+.. code-block:: python
+
+    p.drop_connectivity()
+    p.drop_isomorphisms()

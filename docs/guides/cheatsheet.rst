@@ -20,8 +20,8 @@ Add conformers
      - From another Confpool
 
 
-Reorder and filtering
----------------------
+Reorder and filter conformers
+-----------------------------
 
 .. list-table::
    :widths: 60 40
@@ -42,6 +42,20 @@ Reorder and filtering
      - Remove structures where the key is too low
 
 
+Reorder and remove atoms
+------------------------
+
+.. list-table::
+   :widths: 60 40
+   :header-rows: 0
+   :stub-columns: 0
+
+   * - :py:meth:`pyxyz.pyxyz_base.Confpool.extract_atoms`
+     - Extract some atoms in specific order and remove others
+   * - :py:meth:`pyxyz.pyxyz_base.Confpool.reorder_atoms`
+     - Permute atoms
+
+
 RMSD utilities
 --------------
 
@@ -58,6 +72,8 @@ RMSD utilities
      - Generate molecular graph symmetries
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.get_num_isomorphisms`
      - Get the number of molecular graph symmetries
+   * - :py:meth:`pyxyz.pyxyz_base.Confpool.get_isomorphisms_list`
+     - Get molecular graph symmetries as a list of permutations
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.get_rmsd_matrix`
      - Calculate RMSD matrix of all pairs of conformers
    * - :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_fromto`
@@ -89,6 +105,8 @@ Analyze
      - Calc dihedral between atoms
    * - :py:meth:`pyxyz.pyxyz_base.MolProxy.xyz`
      - Read/set coordinates of a given conformer
+   * - :py:meth:`pyxyz.pyxyz_base.Confpool.repr_isomorphisms_group`
+     - Analyze isomorphism group using SageMath 
 
 Structure editing
 -----------------

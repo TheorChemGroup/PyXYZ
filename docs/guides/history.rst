@@ -9,6 +9,18 @@ Upgrade to the latest version:
 
     pip install --upgrade pyxyz24
 
+1.0.21
+------
+
+Fixed :py:meth:`pyxyz.molgraph.Molecule.set_orientation` to agree with RMSD orientation format introduced in ``1.0.20``.
+
+Added the following methods:
+
+#. :py:meth:`pyxyz.pyxyz_base.Confpool.extract_atoms`
+#. :py:meth:`pyxyz.pyxyz_base.Confpool.reorder_atoms`
+#. :py:meth:`pyxyz.pyxyz_base.Confpool.drop_connectivity`
+#. :py:meth:`pyxyz.pyxyz_base.Confpool.drop_isomorphisms`
+
 1.0.20
 ------
 
