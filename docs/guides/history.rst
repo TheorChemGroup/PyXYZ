@@ -9,6 +9,13 @@ Upgrade to the latest version:
 
     pip install --upgrade pyxyz24
 
+1.0.22
+------
+
+Parallel RMSD filtering in :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`.
+
+Added stub file for nice code autocomplete via LSP.
+
 1.0.21
 ------
 

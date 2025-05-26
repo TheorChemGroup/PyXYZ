@@ -3,7 +3,7 @@
 Installation
 ============
 
-Make sure that you are on Linux (x86\_64) and your Python version is \>= 3.8
+Make sure that you are on Linux (x86\_64) and your Python version is \>= 3.8. For now, we require numpy \< 2.0.0.
 
 .. code-block:: bash
 
