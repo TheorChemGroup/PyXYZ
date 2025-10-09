@@ -52,11 +52,12 @@ For the actual duplicate search, we pass a filtering criterion of RMSD < 0.3 Å.
 
 .. code-block:: python
 
-    rmsd_res = p.rmsd_filter(0.3, print_status=True) # Very slow due to huge number of symmetries
+    p.rmsd_filter(0.3, print_status=True) # Very slow due to huge number of symmetries
+    min_rmsd, min_pair = pyxyz.smallest_rmsd_pair(p.get_rmsd_matrix())
     newp = Confpool()
-    newp.include_subset(p, [rmsd_res["MinRMSD_pairA"], rmsd_res["MinRMSD_pairB"]])
+    newp.include_subset(p, min_pair)
     newp.save_xyz("rmsd_test.xyz")
-    print("The minimal accepted RMSD is {}".format(rmsd_res["MinRMSD"]))
+    print(f"The smallest accepted RMSD is {min_rmsd}")
 
 Here, another set is created with a pair of structures corresponding to the minimal RMSD > rmsd_cutoff. By examining how much the geometries in ``rmsd_test.xyz`` differ, you can try to optimize the RMSD cutoff. If they barely differ, increase the cutoff; if they are too different, decrease it. Also, see Jupyter Notebook in :ref:`quickstart-label` for a better way of seleting RMSD cutoff from distribution and automated generation of conformer pairs withing a given RMSD window.
 

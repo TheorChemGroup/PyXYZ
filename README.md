@@ -17,7 +17,7 @@ pip install --upgrade pyxyz24
 ```
 
 ```python
-from pyxyz import Confpool, KC2H
+from pyxyz import Confpool, KC2H, smallest_rmsd_pair
 
 p = Confpool()
 p.include_from_file("initial_set.xyz")
@@ -34,12 +34,14 @@ print(f"Number of isomorphisms = {niso}")
 rmsd_status = p.rmsd_filter(0.2, energy_threshold=1.0 * KC2H, energy_key='Energy', mirror_match=True, print_status=False)
 n_del += rmsd_status['DelCount']
 print(f"{n_del} conformers were filtered in total")
+
+min_rmsd, min_pair = smallest_rmsd_pair(p.get_rmsd_matrix())
 newp = Confpool()
-newp.include_subset(p, [rmsd_status["MinRMSD_pairA"], rmsd_status["MinRMSD_pairB"]])
-newp.save("rmsd_value_test.xyz")
-print(f"The minimal accepted rmsd was {rmsd_status['MinRMSD']}")
+newp.include_subset(p, min_pair)
+newp.save_xyz("rmsd_test.xyz")
+print(f"The minimal accepted rmsd was {min_rmsd}")
 print(f"Number of conformers after filtering = {p.size}")
-p.save('full_set.xyz')
+p.save_xyz('full_set.xyz')
 ```
 
 The library also provides functionality for analyzing geometric features of the conformations.

@@ -9,6 +9,11 @@ Upgrade to the latest version:
 
     pip install --upgrade pyxyz24
 
+1.0.23
+------
+
+Added ensemble compatibility checks to :py:meth:`pyxyz.pyxyz_base.Confpool.include_subset`.
+
 1.0.22
 ------
 
@@ -16,6 +21,15 @@ Parallel RMSD filtering in :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`.
 
 Added stub file for nice code autocomplete via LSP.
 
+**Breaking change:** Removed keys ``MinRMSD``, ``MinRMSD_pairA``, ``MinRMSD_pairB`` from dictionary returned by :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`. Use something like this to obtain the min-RMSD pair after filtering (NOTE: this produces the indices of conformers in the ensemble **after** filtering, not before):
+
+.. code-block:: python
+   
+    min_rmsd, min_pair = pyxyz.smallest_rmsd_pair(p.get_rmsd_matrix())
+    print(min_rmsd, min_pair)
+    # 0.3004373, (156, 168)
+
+    
 1.0.21
 ------
 
