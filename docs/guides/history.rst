@@ -14,14 +14,7 @@ Upgrade to the latest version:
 
 Added ensemble compatibility checks to :py:meth:`pyxyz.pyxyz_base.Confpool.include_subset`.
 
-1.0.22
-------
-
-Parallel RMSD filtering in :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`.
-
-Added stub file for nice code autocomplete via LSP.
-
-**Breaking change:** Removed keys ``MinRMSD``, ``MinRMSD_pairA``, ``MinRMSD_pairB`` from dictionary returned by :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`. Use something like this to obtain the min-RMSD pair after filtering (NOTE: this produces the indices of conformers in the ensemble **after** filtering, not before):
+Added :py:meth:`pyxyz.base_load.smallest_rmsd_pair`. Use something like this to obtain the min-RMSD pair after filtering (NOTE: this produces the indices of conformers in the ensemble **after** filtering, not before):
 
 .. code-block:: python
    
@@ -29,7 +22,16 @@ Added stub file for nice code autocomplete via LSP.
     print(min_rmsd, min_pair)
     # 0.3004373, (156, 168)
 
-    
+
+1.0.22
+------
+
+Parallel RMSD filtering in :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`.
+
+Added stub file for nice code autocomplete via LSP.
+
+**Breaking change:** Removed keys ``MinRMSD``, ``MinRMSD_pairA``, ``MinRMSD_pairB`` from dictionary returned by :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`. Use :py:meth:`pyxyz.base_load.smallest_rmsd_pair` since release 1.0.23
+
 1.0.21
 ------
 

@@ -24,3 +24,12 @@ pyxyz.molgraph module
    :members:
    :undoc-members:
    :show-inheritance:
+
+
+pyxyz module
+---------------------
+
+.. automodule:: pyxyz.base_load
+   :members:
+   :undoc-members:
+   :show-inheritance:

@@ -12,34 +12,9 @@ Purpose of the project
 
 One of the biggest strengths of the ``pyxyz`` library is its ability to accurately compute the RMSD by considering all molecular graph automorphisms. This means that the calculation takes into account the equivalence of atoms, allowing for a more precise measurement of geometry similarity. For each identified automorphism, the library utilizes the Kabsch algorithm to compute RMSD. With ``pyxyz``, you can trust that your RMSD calculations are taking into account all relevant information for a more accurate result.
 
-The ``pyxyz`` library allows solving these problems in a few lines of Python code. This library is also useful for analyzing XYZ files obtained from various molecular simulations, such as optimizations, scans, IRC, etc. Here is a basic example of how to use ``pyxyz``:
+The ``pyxyz`` library allows solving these problems in a few lines of Python code. This library is also useful for analyzing XYZ files obtained from various molecular simulations, such as optimizations, scans, IRC, etc.
 
-.. code-block:: python
-
-    from pyxyz import Confpool, KC2H
-
-    p = Confpool()
-    p.include_from_file("initial_set.xyz")
-    print(f"Initial number of conformers = {p.size}")
-
-    n_del = 0
-    p["Energy"] = lambda m: float(m.descr.strip())
-    p.sort("Energy")
-    n_del += p.upper_cutoff("Energy", 10.0 * KC2H)
-    p.generate_connectivity(0, mult=1.3, ignore_elements=[], sdf_name='connectivity_check.sdf')
-    niso = p.generate_isomorphisms()
-    print(f"Number of isomorphisms = {niso}")
-
-    rmsd_status = p.rmsd_filter(0.2, energy_threshold=1.0 * KC2H, energy_key='Energy', mirror_match=True, print_status=False)
-    n_del += rmsd_status['DelCount']
-    print(f"{n_del} conformers were filtered in total")
-    newp = Confpool()
-    newp.include_subset(p, [rmsd_status["MinRMSD_pairA"], rmsd_status["MinRMSD_pairB"]])
-    newp.save("rmsd_value_test.xyz")
-    print(f"The minimal accepted rmsd was {rmsd_status['MinRMSD']}")
-    print(f"Number of conformers after filtering = {p.size}")
-    p.save('full_set.xyz')
-
+See basic usage example at `GitLab page <https://gitlab.com/knvvv/pyxyz>`_.
 
 For an example of extensive RMSD filtering see the `example notebook <https://gitlab.com/knvvv/pyxyz/-/blob/master/example_notebook/demo.ipynb?ref_type=heads>`_.
 

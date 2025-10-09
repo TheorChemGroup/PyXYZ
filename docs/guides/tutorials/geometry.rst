@@ -41,7 +41,7 @@ Next, you can reflect the presence of the desired hydrogen bond in the structure
         print(quality_check(m))
 
     p.descr = quality_check  # Set new descriptions
-    p.save('hbond_analysis.xyz')
+    p.save_xyz('hbond_analysis.xyz')
 
 If you need to apply more complex geometric constraints, it can be done in a single line. Bond angles and dihedral angles are computed using the functions ``m.v(a, b, c)`` and ``m.z(a, b, c, d)``, respectively:
 
@@ -54,7 +54,7 @@ If you need to apply more complex geometric constraints, it can be done in a sin
     min_ener = min(p["Energy"])  # p["Energy"] creates a list of floats
     p["E.Rel"] = lambda m: H2KC * (m["Energy"] - min_ener)
     p.descr = lambda m: "{}; E(rel.)={:3f} kcal/mol".format(m.descr, m["E.Rel"])
-    p.save('extreme_hbond_analysis.xyz')
+    p.save_xyz('extreme_hbond_analysis.xyz')
 
 Aside from the complex ``hbond_condition``, the filtering part is straightforward. In the second part of the code, there are a few nuances: using ``p["Energy"]`` allows you to get a list of values for an existing key, while setting new values with ``p.descr`` or ``p["Some key"]`` allows you to access their old values.
 
