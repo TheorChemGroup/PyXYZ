@@ -9,6 +9,12 @@ Upgrade to the latest version:
 
     pip install --upgrade pyxyz24
 
+
+1.0.25
+------
+
+Bugfix in :py:meth:`pyxyz.pyxyz_base.Confpool.rmsd_filter`. It was removing slightly more conformers than needed because conformer can be removed if it is similar to an already deleted one. Now, the behavior is the same as in version 1.0.21 but with parallelism added.
+
 1.0.23
 ------
 
